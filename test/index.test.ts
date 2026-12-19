@@ -1,5 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
+import settings from "../sardine.config.json" with { type: "json" };
+import { assetId, encodeText } from "../src/domain/asset-identity.ts";
 import { plan } from "../src/plan.ts";
 import { link, unpack } from "../src/mp4.ts";
 import type { Asset } from "../src/mp4.ts";
@@ -45,13 +47,43 @@ it("deduplicates across edits and holds but separates pixel changes", async () =
 	const { shots, cards } = await plan({
 		shots: [
 			card,
-			{ frames: 13, title: "Sardine", palette: "abyss", motion: 1 },
+			{
+				frames: 13,
+				title: "Sardine",
+				palette: Object.keys(settings.landscape.palettes)[0],
+				motion: 1,
+			},
 			{ ...card, label: "version B" },
 		],
 	});
 	expect(cards.size).toBe(2);
 	expect(shots[0].id).toBe(shots[1].id);
 	expect(shots[2].id).not.toBe(shots[0].id);
+});
+it("tracks only relevant encoder settings when caching assets", async () => {
+	const input = encodeText("fixture");
+	const audio = await assetId("audio", input);
+	const video = await assetId("video", input);
+	const differentVideo = {
+		...settings,
+		media: { ...settings.media, framesPerSecond: settings.media.framesPerSecond + 1 },
+	};
+	expect(await assetId("video", input, differentVideo)).not.toBe(video);
+	expect(await assetId("audio", input, differentVideo)).toBe(audio);
+	const differentAudio = {
+		...settings,
+		media: { ...settings.media, audioSampleRate: settings.media.audioSampleRate + 1 },
+	};
+	expect(await assetId("video", input, differentAudio)).toBe(video);
+	expect(await assetId("audio", input, differentAudio)).not.toBe(audio);
+	const { cards, shots } = await plan({ shots: [card] });
+	const colors = Object.values(settings.landscape.palettes)[0];
+	const original = cards.get(shots[0].id);
+	expect(new TextDecoder().decode(original)).toContain(JSON.stringify(colors));
+	const changed = encodeText(
+		JSON.stringify({ title: card.title, label: "SARDINE", colors: colors.toReversed(), motion: 1 }),
+	);
+	expect(await assetId("card", changed)).not.toBe(shots[0].id);
 });
 it("validates the full recipe before dispatch", async () => {
 	for (const shots of [

@@ -1,14 +1,22 @@
 import { DurableObject, exports } from "cloudflare:workers";
 
-const pathPattern = /^\/(metro|engine|data|sound|reef|type)$/;
-function tier(req: Request) {
-	return req.headers.get("x-instance") === "standard-4" ? "standard-4" : "standard-2";
+import { isConfiguredInstance } from "../src/configured-instance.ts";
+import { isScenePath } from "./domain/render-settings.mjs";
+import { defaultInstance } from "./domain/instances.mjs";
+
+function instanceType(req: Request) {
+	const instance = req.headers.get("x-instance") ?? defaultInstance;
+	return isConfiguredInstance(instance) ? instance : null;
 }
 export class Encoder extends DurableObject<Env> {
 	private busy = false;
 	override async fetch(req: Request) {
 		const path = new URL(req.url).pathname;
-		if (!pathPattern.test(path)) {
+		const instance = instanceType(req);
+		if (!instance) {
+			return new Response(null, { status: 400 });
+		}
+		if (!isScenePath(path)) {
 			return new Response(null, { status: 404 });
 		}
 		if (this.busy) {
@@ -25,9 +33,9 @@ export class Encoder extends DurableObject<Env> {
 			if (!box.running) {
 				box.start({
 					image: box.images.base,
-					instance: tier(req),
+					instance,
 					enableInternet: false,
-					labels: { film: path.slice(1), tier: tier(req), sample },
+					labels: { film: path.slice(1), tier: instance, sample },
 				});
 			}
 			await box.setInactivityTimeout(120_000);
@@ -62,7 +70,7 @@ export class Encoder extends DurableObject<Env> {
 			if (!stats) {
 				throw new Error("Missing counters");
 			}
-			// This fixed 12 s benchmark fits in memory. Shut down before client transfer.
+			// This short benchmark fits in memory. Shut down before client transfer.
 			const body = await result.arrayBuffer();
 			const stopped = box.monitor().then(
 				() => true,
@@ -78,7 +86,7 @@ export class Encoder extends DurableObject<Env> {
 					"content-type": "video/mp4",
 					"cache-control": "private, no-store",
 					"x-sardine": stats,
-					"x-instance": tier(req),
+					"x-instance": instance,
 					"x-sample": sample,
 					"x-shutdown": clean ? "clean" : "forced",
 					"x-start-ms": String(ready - started),
@@ -108,15 +116,19 @@ export default {
 			return new Response(null, { status: 401 });
 		}
 		const path = new URL(req.url).pathname;
-		if (req.method !== "POST" || !pathPattern.test(path)) {
+		const instance = instanceType(req);
+		if (!instance) {
+			return new Response(null, { status: 400 });
+		}
+		if (req.method !== "POST" || !isScenePath(path)) {
 			return new Response(null, { status: 404 });
 		}
 		// Isolate this benchmark from objects that used the earlier fixed-size protocol.
-		return exports.Encoder.getByName("v3-" + tier(req) + "-" + path.slice(1)).fetch(
+		return exports.Encoder.getByName("v3-" + instance + "-" + path.slice(1)).fetch(
 			"https://worker" + path,
 			{
 				method: "POST",
-				headers: { "x-instance": tier(req) },
+				headers: { "x-instance": instance },
 			},
 		);
 	},

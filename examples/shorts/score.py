@@ -3,8 +3,11 @@
 import numpy as np
 
 
+SAMPLE_RATE = 48000
+
+
 def score():
-    rate = 48000
+    rate = SAMPLE_RATE
     mix = np.zeros(18 * rate)
     rng = np.random.default_rng(42)
 

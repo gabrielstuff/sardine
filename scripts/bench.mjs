@@ -4,19 +4,23 @@ import { mkdir, stat } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { submit, download } from "./client.mjs";
 
+import settings from "../sardine.config.json" with { type: "json" };
+const fps = settings.media.framesPerSecond;
+const shotSeconds = 3;
+const shotFrames = shotSeconds * fps;
 await mkdir("out", { recursive: true });
 const run = crypto.randomUUID().slice(0, 8);
 const base = Array.from({ length: 6 }, (_, i) => ({
 	label: "CUT 0" + (i + 1) + "   /   " + run,
 	title: ["Current", "Shoal", "Echo", "Foam", "Tide", "Wave"][i],
-	frames: 90,
-	motion: 90,
+	frames: shotFrames,
+	motion: shotFrames,
 	palette: ["coral", "paper", "abyss"][i % 3],
 }));
 function timeline(seconds) {
-	return Array.from({ length: Math.ceil(seconds / 3) }, (_, i) => ({
+	return Array.from({ length: Math.ceil(seconds / shotSeconds) }, (_, i) => ({
 		...base[i % 6],
-		frames: Math.min(90, seconds * 30 - i * 90),
+		frames: Math.min(shotFrames, seconds * fps - i * shotFrames),
 	}));
 }
 const results = [];
@@ -40,11 +44,11 @@ async function measure(name, shots, expected) {
 			file,
 		]),
 	).streams[0];
-	assert.equal(Number(probe.duration) * 30, movie.frames);
+	assert.equal(Number(probe.duration) * fps, movie.frames);
 	assert.equal(Number(probe.nb_frames), movie.samples);
 	results.push({
 		name,
-		seconds: movie.frames / 30,
+		seconds: movie.frames / fps,
 		encoded: expected,
 		msToPath: Math.round(ready - start),
 		msDownload: Math.round(received - ready),

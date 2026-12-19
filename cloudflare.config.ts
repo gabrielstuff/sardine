@@ -1,17 +1,20 @@
+import { deployment } from "./scripts/deployment-settings.mjs";
 import { bindings, defineConfig, defineContainer, exports } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
+const { compatibilityDate, movieWorker: workerName } = deployment;
+
 const renderer = defineContainer({
-	name: "sardine-renderer",
+	name: workerName + "-renderer",
 	schedulingPolicy: "durable-object",
-	images: { base: { dockerfile: "./renderer/Dockerfile" } },
+	images: { base: { buildContext: ".", dockerfile: "./renderer/Dockerfile" } },
 });
 
 export default defineConfig({
 	containers: [renderer],
 	worker: {
-		name: "sardine",
-		compatibilityDate: "2026-12-16",
+		name: workerName,
+		compatibilityDate,
 		entrypoint,
 		observability: {
 			enabled: true,

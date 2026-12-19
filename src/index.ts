@@ -2,21 +2,24 @@ import { exports } from "cloudflare:workers";
 import { InvalidMovie, link, ticks } from "./mp4.ts";
 import type { Asset } from "./mp4.ts";
 import { plan } from "./plan.ts";
-import { digest, encode, identity, lanes, lookup } from "./renderer.ts";
-import type { Input } from "./renderer.ts";
+import { lookup } from "./renderer.ts";
+import { digest, encodeText, assetId } from "./domain/asset-identity.ts";
+import type { AssetInput } from "./domain/asset-identity.ts";
+import settings from "../sardine.config.json" with { type: "json" };
 import { serve } from "./serve.ts";
 import type { Movie } from "./serve.ts";
 
 export { Renderer } from "./renderer.ts";
 
-const slotFor = (id: string) => Number.parseInt(id.slice(0, 8), 16) % lanes;
+const { lanes } = settings.cloudflare.movieEncoder;
+const encoderLaneFor = (id: string) => Number.parseInt(id.slice(0, 8), 16) % lanes;
 
-async function prepare(env: Env, id: string, kind: Input, bytes: Uint8Array<ArrayBuffer>) {
+async function prepare(env: Env, id: string, kind: AssetInput, bytes: Uint8Array<ArrayBuffer>) {
 	const hit = await lookup(env.MEDIA, id);
 	if (hit) {
 		return { asset: hit, rendered: false };
 	}
-	const lane = exports.Renderer.getByName("encoder-" + slotFor(id));
+	const lane = exports.Renderer.getByName("encoder-" + encoderLaneFor(id));
 	const result = await lane.produce(id, kind, bytes);
 	if (result.status !== 200) {
 		throw new InvalidMovie(
@@ -28,17 +31,20 @@ async function prepare(env: Env, id: string, kind: Input, bytes: Uint8Array<Arra
 }
 
 async function movie(env: Env, input: unknown) {
-	const spec = await plan(input);
+	const moviePlan = await plan(input);
 	const assets = new Map<string, Asset>();
-	const bed = spec.audio ? await lookup(env.MEDIA, spec.audio) : undefined;
-	if (spec.audio && (!bed || bed.kind !== "audio" || bed.duration < spec.frames * ticks)) {
+	const soundtrack = moviePlan.audio ? await lookup(env.MEDIA, moviePlan.audio) : undefined;
+	if (
+		moviePlan.audio &&
+		(!soundtrack || soundtrack.kind !== "audio" || soundtrack.duration < moviePlan.frames * ticks)
+	) {
 		throw new InvalidMovie("Use an existing soundtrack that covers the entire movie");
 	}
-	const ids = Array.from(new Set(spec.shots.map((s) => s.id)));
+	const ids = Array.from(new Set(moviePlan.shots.map((s) => s.id)));
 	let rendered = 0;
 	// Reject missing footage before spending CPU on titles.
 	async function resolve(id: string) {
-		const bytes = spec.cards.get(id);
+		const bytes = moviePlan.cards.get(id);
 		if (bytes) {
 			const result = await prepare(env, id, "card", bytes);
 			if (result.rendered) {
@@ -54,11 +60,11 @@ async function movie(env: Env, input: unknown) {
 		}
 	}
 	for (const generated of [false, true]) {
-		const queue = ids.filter((id) => spec.cards.has(id) === generated);
-		// A slow lane must not stop submissions to the other three.
+		const queue = ids.filter((id) => moviePlan.cards.has(id) === generated);
+		// A slow lane must not stop submissions to the other lanes.
 		const groups = Array.from({ length: lanes }, () => new Array<string>());
 		for (const id of queue) {
-			groups[slotFor(id)].push(id);
+			groups[encoderLaneFor(id)].push(id);
 		}
 		await Promise.all(
 			groups.map(async (group) => {
@@ -69,17 +75,17 @@ async function movie(env: Env, input: unknown) {
 		);
 	}
 	const output = link(
-		spec.shots.map((s) => {
+		moviePlan.shots.map((s) => {
 			const asset = assets.get(s.id);
 			if (!asset) {
 				throw new Error("Missing render result");
 			}
 			return { asset, frames: s.frames };
 		}),
-		bed,
+		soundtrack,
 	);
 	const manifest: Movie = { ...output, header: output.header.toBase64() };
-	const body = encode(JSON.stringify(manifest));
+	const body = encodeText(JSON.stringify(manifest));
 	const id = await digest(body);
 	const key = "movies/" + id;
 	if (!(await env.MEDIA.head(key))) {
@@ -108,7 +114,7 @@ export default {
 	async fetch(request, env, ctx): Promise<Response> {
 		const [actual, expected] = await Promise.all(
 			[request.headers.get("Authorization") ?? "", "Bearer " + env.TOKEN].map((s) =>
-				crypto.subtle.digest("SHA-256", encode(s)),
+				crypto.subtle.digest("SHA-256", encodeText(s)),
 			),
 		);
 		if (!env.TOKEN || !crypto.subtle.timingSafeEqual(actual, expected)) {
@@ -121,7 +127,7 @@ export default {
 				return await serve(request, env.MEDIA, match[1], ctx);
 			}
 			if (request.method === "POST" && path === "/movies") {
-				const bytes = await read(request, 64 * 1024);
+				const bytes = await read(request, settings.landscape.maxRecipeBytes);
 				let input: unknown;
 				try {
 					input = JSON.parse(new TextDecoder().decode(bytes));
@@ -132,13 +138,15 @@ export default {
 			}
 			if (request.method === "POST" && (path === "/assets/video" || path === "/assets/audio")) {
 				const kind = path === "/assets/video" ? "video" : "audio";
-				const bytes = await read(request, 16 * 1024 * 1024);
-				const id = await identity(kind, bytes);
+				const bytes = await read(request, settings.landscape.maxAssetBytes);
+				const id = await assetId(kind, bytes);
 				const { asset, rendered } = await prepare(env, id, kind, bytes);
 				return Response.json({
 					id,
 					rendered,
-					seconds: asset.duration / (kind === "audio" ? 48_000 : 30),
+					seconds:
+						asset.duration /
+						(kind === "audio" ? settings.media.audioSampleRate : settings.media.framesPerSecond),
 				});
 			}
 			return new Response(null, { status: 404 });

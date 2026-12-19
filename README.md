@@ -17,7 +17,24 @@ npm run lab:server
 npm run lab:verify -- out/native
 ```
 
-Look in `out/native` for MP4s and CPU measurements. Edit [films.mjs](lab/films.mjs) to change a scene. [The lab guide](lab/README.md) explains browser export, the private Container benchmark and cost collection. Only the original editing study below needs Python on your machine.
+Look in `out/native` for MP4s and CPU measurements. Edit one module in [lab/scenes](lab/scenes) to change its pictures and sound. [The lab guide](lab/README.md) explains browser export, the private Container benchmark and cost collection. Only the original editing study below needs Python on your machine.
+
+## Configure Sardine
+
+Edit [sardine.config.json](sardine.config.json) for public settings. Keep secrets in the environment. The browser build can include this JSON.
+
+| Section      | Purpose                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| `media`      | Frame rate and audio sample rate. Each frame must contain a whole number of samples.                   |
+| `portrait`   | Ordered scene IDs, section duration, output widths, preview width and keyframe interval                |
+| `landscape`  | Movie limits, encoder dimensions, cache revision and title palettes. The first palette is the default. |
+| `cloudflare` | Worker names, compatibility date, encoder limits, Container sizes, batch size and usage prices         |
+
+The first output width and first configured Container size are the lab defaults. The instance map gives each size its own results directory. Restart dev servers and rebuild the affected targets after changing settings. The offline caption study keeps its own fixed timing.
+
+Sardine uses [Vite Plus](https://viteplus.dev/guide/build) for the browser build, development server, tests, formatting and checks. The Cloudflare CLI builds the two Worker targets with the Cloudflare Vite plugin. Start the browser with `npm run lab:dev` or build the static site with `npm run lab`. Run `npm run test:lab` without Cloudflare credentials or Docker.
+
+[Add or remove a scene](lab/README.md#add-or-remove-a-scene) by editing one scene module and its registration. An agent can start with the same two files.
 
 ## Reuse encoded shots
 
@@ -90,9 +107,10 @@ The movie response gives the relative `path`, total `bytes`, `indexBytes`, timel
 
 ## Verify
 
-Install FFmpeg with libx264 and ffprobe for media verification. Keep the local server running for the last three commands.
+Install FFmpeg with libx264 and ffprobe for media verification. Set the local token as above. Keep the local server running for the last three commands.
 
 ```sh
+npm ci --prefix lab
 npm run check
 npm test -- --run
 npm run build
@@ -105,7 +123,7 @@ The last command encodes 140 distinct motion clips. The benchmark writes MP4s un
 
 ## Run on your Cloudflare account
 
-Use a Workers Paid account with Containers and R2 enabled. Review the [configuration](cloudflare.config.ts) and choose unused application names. The project declares a private R2 binding, four named Durable Objects that can start Containers, and a Worker secret named `TOKEN`.
+Use a Workers Paid account with Containers and R2 enabled. Choose unused Worker names in [sardine.config.json](sardine.config.json). Review the [bindings](cloudflare.config.ts). The project declares a private R2 binding, four named Durable Objects that can start Containers, and a Worker secret named `TOKEN`.
 
 ```sh
 npx cf auth login
@@ -119,7 +137,7 @@ This version is synchronous. Keep the connection open. After a disconnect or a t
 ## Extend it
 
 1. Edit [the template](renderer/cards.py) or add a new normalized input to [the encoder](renderer/server.py). Keep file parsing inside the Container.
-2. Validate every pixel-affecting field in [the planner](src/plan.ts). Include it in the serialized recipe. Bump `revision` in [renderer.ts](src/renderer.ts) after changing the template, fonts or encoder. Reimport footage when the video description changes.
-3. Preserve the [MP4 contract](src/mp4.ts). Add a test for timing and reuse. Run the checks and include measurements with your contribution.
+2. Validate every pixel-affecting field in [the planner](src/plan.ts). Include it in the serialized recipe. Bump `landscape.cacheRevision` in [sardine.config.json](sardine.config.json) after changing the template, fonts or encoder implementation. New [asset IDs](src/domain/asset-identity.ts) include the relevant media format and resolved card colors. Existing published movies keep their stored bytes. The first submission after this change can encode sources again. Reimport footage when the video description changes.
+3. Preserve the [MP4 contract](src/domain/link-movie.ts). Add a test for timing and reuse. Run the checks and include measurements with your contribution.
 
 The Worker links MP4 sample tables without native libraries. The Container uses Debian, FFmpeg, libx264, Pillow and DejaVu fonts. Review their licenses before distributing a built image.

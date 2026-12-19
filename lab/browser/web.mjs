@@ -1,12 +1,6 @@
-import {
-	AudioBufferSource,
-	BufferTarget,
-	CanvasSource,
-	Mp4OutputFormat,
-	Output,
-	Quality,
-} from "mediabunny";
-import { films, paint, score, frames, fps, sampleRate } from "./films.mjs";
+import { encodeMp4 } from "./encode-mp4.mjs";
+import { films, paint, frames, fps } from "../films.mjs";
+import { previewResolution, resolutions, seconds } from "../domain/render-settings.mjs";
 
 const $ = (s) => document.querySelector(s);
 const preview = $("canvas"),
@@ -14,22 +8,30 @@ const preview = $("canvas"),
 	progress = $("progress"),
 	seek = $("#seek"),
 	statusText = $("#status");
+Object.assign(preview, previewResolution);
+progress.max = frames;
+seek.max = frames - 1;
+$(".index").textContent = `RENDER LAB  /  ${seconds} SECONDS  /  ${fps} FPS`;
+$("#film-count").textContent = films.length + (films.length === 1 ? " film" : " films");
+for (const { width, height } of resolutions) {
+	$("select").add(new Option(width + " × " + height, String(width)));
+}
 const urls = [];
 let selected = films[0],
 	playing = false,
-	anim;
-function show(n) {
-	paint(preview, selected, n);
-	seek.value = n;
-	$("output").textContent = (n / fps).toFixed(1) + " / 12 s";
+	previewRequest;
+function showFrame(frameIndex) {
+	paint(preview, selected, frameIndex);
+	seek.value = frameIndex;
+	$("output").textContent = (frameIndex / fps).toFixed(1) + " / " + seconds + " s";
 }
 function pause() {
 	playing = false;
-	cancelAnimationFrame(anim);
+	cancelAnimationFrame(previewRequest);
 	$("#play").textContent = "▶";
 	$("#play").ariaLabel = "Play preview";
 }
-function clear() {
+function clearExport() {
 	player.pause();
 	player.removeAttribute("src");
 	player.load();
@@ -46,24 +48,27 @@ function clear() {
 }
 function select(film) {
 	pause();
-	clear();
+	clearExport();
 	selected = film;
 	for (const btn of document.querySelectorAll("li button")) {
 		btn.setAttribute("aria-pressed", String(btn.dataset.id === film.id));
 	}
-	show(0);
+	showFrame(0);
 }
-for (const [i, film] of films.entries()) {
+for (const film of films) {
 	const item = document.createElement("li"),
 		btn = document.createElement("button");
-	btn.innerHTML =
-		'<span class="number">0' +
-		(i + 1) +
-		"</span><strong>" +
-		film.title +
-		"<small>" +
-		film.style +
-		'</small></strong><span class="time">—</span>';
+	const number = document.createElement("span");
+	number.className = "number";
+	number.textContent = film.episode;
+	const title = document.createElement("strong");
+	const style = document.createElement("small");
+	style.textContent = film.style;
+	title.append(film.title, style);
+	const duration = document.createElement("span");
+	duration.className = "time";
+	duration.textContent = "—";
+	btn.append(number, title, duration);
 	btn.dataset.id = film.id;
 	btn.onclick = () => select(film);
 	item.append(btn);
@@ -79,14 +84,14 @@ $("#play").onclick = () => {
 	$("#play").textContent = "Ⅱ";
 	const start = performance.now() - (Number(seek.value) / fps) * 1000;
 	function loop(now) {
-		show(Math.max(0, Math.floor(((now - start) * fps) / 1000)) % frames);
-		anim = requestAnimationFrame(loop);
+		showFrame(Math.max(0, Math.floor(((now - start) * fps) / 1000)) % frames);
+		previewRequest = requestAnimationFrame(loop);
 	}
-	anim = requestAnimationFrame(loop);
+	previewRequest = requestAnimationFrame(loop);
 };
 seek.oninput = () => {
 	pause();
-	show(Number(seek.value));
+	showFrame(Number(seek.value));
 };
 $("select").onchange = () => {
 	for (const element of document.querySelectorAll(".time")) {
@@ -104,64 +109,25 @@ function fileDownload(blob, filename, title) {
 	return a.href;
 }
 
-async function encode(film, width) {
-	const started = performance.now();
-	const canvas = document.createElement("canvas");
-	canvas.width = width;
-	canvas.height = (width * 16) / 9;
-	const output = new Output({
-		format: new Mp4OutputFormat({ fastStart: "in-memory" }),
-		target: new BufferTarget(),
-	});
-	const video = new CanvasSource(canvas, {
-		codec: "avc",
-		quality: new Quality("high"),
-		keyFrameInterval: 2,
-	});
-	const sound = new AudioBufferSource({ codec: "aac", quality: new Quality("high") });
-	output.addVideoTrack(video, { frameRate: fps });
-	output.addAudioTrack(sound);
-	await output.start();
-	const data = score(film);
-	const buffer = new AudioBuffer({ length: data.length, sampleRate, numberOfChannels: 1 });
-	buffer.copyToChannel(data, 0);
-	await sound.add(buffer);
-	sound.close();
-	for (let n = 0; n < frames; n++) {
-		paint(canvas, film, n);
-		await video.add(n / fps, 1 / fps);
-		if (n % 6 === 0) {
-			show(n);
-			progress.value = n;
-			statusText.textContent = "Drawing frame " + (n + 1) + " of " + frames + " on this device.";
-		}
-	}
-	video.close();
-	await output.finalize();
-	const blob = new Blob([output.target.buffer], { type: "video/mp4" });
-	const report = {
-		film: film.id,
-		width,
-		height: canvas.height,
-		fps,
-		frames,
-		bytes: blob.size,
-		elapsedMs: Math.round(performance.now() - started),
-		runtime: "browser",
-		cloudRenderUsd: 0,
-		source: location.origin,
-	};
-	return { blob, report };
-}
 $("#render").onclick = async () => {
 	pause();
-	clear();
+	clearExport();
 	const controls = document.querySelectorAll("button,input,select");
 	for (const el of controls) {
 		el.disabled = true;
 	}
 	try {
-		const { blob, report } = await encode(selected, Number($("select").value));
+		const { blob, report } = await encodeMp4(
+			selected,
+			resolutions[$("select").selectedIndex],
+			(frameIndex) => {
+				showFrame(frameIndex);
+				progress.value = frameIndex;
+				statusText.textContent =
+					"Drawing frame " + (frameIndex + 1) + " of " + frames + " on this device.";
+			},
+		);
+		report.source = location.origin;
 		const name = selected.id + "-" + report.width;
 		const url = fileDownload(blob, name + ".mp4", "Save MP4 ↓");
 		fileDownload(

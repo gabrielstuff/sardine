@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
-import { films, frames, fps } from "./films.mjs";
+import { sceneIds, frames, fps } from "./domain/render-settings.mjs";
+import { labInstances } from "./domain/instances.mjs";
+import { containerCost } from "./domain/container-cost.mjs";
 
 const rows = [];
 const hashes = new Map();
@@ -10,9 +12,7 @@ const decodedAudio = (file) =>
 	execFileSync("ffmpeg", ["-v", "error", "-xerror", "-i", file, "-vn", "-f", "hash", "-"], {
 		encoding: "utf8",
 	});
-function compare(id) {
-	const source = "out/cloud/" + id + ".mp4",
-		other = "out/cloud4/" + id + ".mp4";
+function compare(source, other) {
 	assert.equal(decodedAudio(source), decodedAudio(other), "Audio mismatch");
 	const diff = execFileSync(
 		"ffmpeg",
@@ -49,13 +49,12 @@ function compare(id) {
 for (const [folder, backend] of [
 	["hosted", "browser"],
 	["native", "local"],
-	["cloud", "standard-2"],
-	["cloud4", "standard-4"],
+	...Object.entries(labInstances).map(([instance, folder]) => [folder, instance]),
 ]) {
 	const dir = "out/" + folder + "/";
-	const cloud = backend.startsWith("standard-");
+	const cloud = Object.hasOwn(labInstances, backend);
 	const usage = cloud ? JSON.parse(await readFile(dir + "usage.json")) : null;
-	for (const { id } of films) {
+	for (const id of sceneIds) {
 		const stats = JSON.parse(await readFile(dir + id + ".json"));
 		const file = await readFile(dir + id + ".mp4");
 		assert.equal(stats.film, id);
@@ -70,19 +69,20 @@ for (const [folder, backend] of [
 			assert.equal(stats.shutdown, "clean");
 			assert.ok(meter && meter.grossUsd > 0, "Missing charge");
 			assert.equal(meter.sample, stats.sample, "Stale usage report");
-			const priced =
-				meter.cpuTimeSec * usage.prices.cpu +
-				(meter.allocatedMemory / 2 ** 30) * usage.prices.memory +
-				(meter.allocatedDisk / 1e9) * usage.prices.disk;
+			const { grossUsd: priced } = containerCost(meter, usage.prices);
 			assert.ok(Math.abs(priced - meter.grossUsd) < 1e-10);
-			if (hashes.has(id)) {
+			const reference = hashes.get(id);
+			if (reference) {
 				comparison =
-					sha256 === hashes.get(id) ? { changedFrames: 0, maxChannelDelta: 0 } : compare(id);
+					sha256 === reference.sha256
+						? { changedFrames: 0, maxChannelDelta: 0 }
+						: compare(reference.file, dir + id + ".mp4");
 				if (comparison.changedFrames) {
 					process.stderr.write(id + " " + JSON.stringify(comparison) + "\n");
 				}
+			} else {
+				hashes.set(id, { sha256, file: dir + id + ".mp4" });
 			}
-			hashes.set(id, sha256);
 		}
 		rows.push({
 			id,
@@ -108,9 +108,14 @@ const csv =
 		.join("\n") + "\n";
 await writeFile("out/results.csv", csv);
 await writeFile("out/results.json", JSON.stringify(rows, null, 2) + "\n");
-for (const backend of ["standard-2", "standard-4"]) {
+for (const backend of Object.keys(labInstances)) {
 	const set = rows.filter((row) => row.backend === backend);
 	const sum = (key) => set.reduce((s, r) => s + r[key], 0);
+	const { gibSeconds, gbSeconds } = containerCost({
+		cpuTimeSec: sum("cpuSeconds"),
+		allocatedMemory: sum("memoryByteSeconds"),
+		allocatedDisk: sum("diskByteSeconds"),
+	});
 	process.stdout.write(
 		JSON.stringify({
 			backend,
@@ -118,8 +123,8 @@ for (const backend of ["standard-2", "standard-4"]) {
 			downloadedMs: sum("downloadedMs"),
 			usd: sum("computeUsd"),
 			cpuSeconds: sum("cpuSeconds"),
-			gibSeconds: sum("memoryByteSeconds") / 2 ** 30,
-			gbSeconds: sum("diskByteSeconds") / 1e9,
+			gibSeconds,
+			gbSeconds,
 		}) + "\n",
 	);
 }

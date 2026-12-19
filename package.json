@@ -13,15 +13,17 @@
 		"deploy": "cf deploy",
 		"check": "cf workers types && (cd lab && cf workers types) && vp check && tsc -p lab/tsconfig.json --noEmit",
 		"format": "vp fmt",
-		"test": "vp test",
+		"test": "npm run test:lab && vp test",
+		"test:lab": "vp test --mode lab --run",
 		"typecheck": "cf workers types && vp check --no-fmt --no-lint",
-		"lab": "node lab/build.mjs",
+		"lab": "vp build --mode lab",
 		"lab:browser": "node lab/browser-test.mjs",
 		"lab:server": "node lab/native.mjs",
 		"lab:cloud": "node --env-file=lab/.env.production lab/measure.mjs",
 		"lab:verify": "node lab/verify.mjs",
 		"lab:usage": "node lab/usage.mjs",
-		"lab:report": "node lab/report.mjs"
+		"lab:report": "node lab/report.mjs",
+		"lab:dev": "vp dev --mode lab"
 	},
 	"devDependencies": {
 		"@cloudflare/oxlint-config": "0.3.0",
@@ -29,7 +31,6 @@
 		"@cloudflare/vitest-plugin": "^1.8.3",
 		"@napi-rs/canvas": "1.2.1",
 		"cf": "^1.2.0",
-		"esbuild": "0.28.2",
 		"mediabunny": "1.66.8",
 		"playwright-core": "1.66.1",
 		"typescript": "^7.0.2",

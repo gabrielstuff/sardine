@@ -1,6 +1,7 @@
+import settings from "../sardine.config.json" with { type: "json" };
 // An original nine-second jingle. Mono 48 kHz PCM, little-endian WAV.
 export function score() {
-	const rate = 48_000;
+	const rate = settings.media.audioSampleRate;
 	const frames = rate * 9;
 	const wav = Buffer.alloc(44 + frames * 2);
 	wav.write("RIFF");

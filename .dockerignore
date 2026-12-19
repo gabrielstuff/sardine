@@ -1,0 +1,14 @@
+*
+!sardine.config.json
+!renderer/
+renderer/*
+!renderer/*.py
+!lab/
+lab/*
+!lab/films.mjs
+!lab/native.mjs
+!lab/ffmpeg.mjs
+!lab/domain/
+!lab/domain/*.mjs
+!lab/scenes/
+!lab/scenes/*.mjs

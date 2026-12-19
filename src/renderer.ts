@@ -2,33 +2,37 @@ import { DurableObject } from "cloudflare:workers";
 import { unpack } from "./mp4.ts";
 import type { Asset } from "./mp4.ts";
 
-export type Input = "card" | "audio" | "video";
-export const lanes = 4;
-const revision = "sardine-v2";
-export const encode = (value: string) => new TextEncoder().encode(value);
+import settings from "../sardine.config.json" with { type: "json" };
+import { isConfiguredInstance } from "./configured-instance.ts";
+import { digest } from "./domain/asset-identity.ts";
+import type { AssetInput } from "./domain/asset-identity.ts";
 
-export async function digest(bytes: Uint8Array<ArrayBuffer>) {
-	return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).toHex();
+const { movieEncoder } = settings.cloudflare;
+function encoderInstance() {
+	const { instance } = movieEncoder;
+	if (!isConfiguredInstance(instance)) {
+		throw new Error("Unconfigured movie encoder instance");
+	}
+	return instance;
 }
-
-export async function identity(kind: Input, bytes: Uint8Array<ArrayBuffer>) {
-	return digest(encode([revision, kind, await digest(bytes)].join("/")));
-}
+const instance = encoderInstance();
 
 export async function lookup(bucket: R2Bucket, id: string) {
 	const entry = await bucket.get("index/" + id);
 	return entry?.json<Asset>();
 }
 
-// Four reusable encoder lanes per deployment. Each lane serializes jobs and
-// rechecks the index so concurrent callers can safely submit the same recipe.
+// Each lane serializes jobs and checks for results saved by previous requests.
 export class Renderer extends DurableObject<Env> {
 	private tail = Promise.resolve();
 	private pending = 0;
 	private pendingBytes = 0;
 
-	async produce(id: string, kind: Input, bytes: Uint8Array<ArrayBuffer>) {
-		if (this.pending >= 8 || this.pendingBytes + bytes.length > 32 * 1024 * 1024) {
+	async produce(id: string, kind: AssetInput, bytes: Uint8Array<ArrayBuffer>) {
+		if (
+			this.pending >= movieEncoder.maxPendingJobs ||
+			this.pendingBytes + bytes.length > movieEncoder.maxPendingBytes
+		) {
 			return { status: 503 } as const;
 		}
 		this.pending++;
@@ -46,7 +50,7 @@ export class Renderer extends DurableObject<Env> {
 		}
 	}
 
-	private async run(id: string, kind: Input, bytes: Uint8Array<ArrayBuffer>) {
+	private async run(id: string, kind: AssetInput, bytes: Uint8Array<ArrayBuffer>) {
 		const bucket = this.env.MEDIA;
 		const hit = await lookup(bucket, id);
 		if (hit) {
@@ -59,11 +63,11 @@ export class Renderer extends DurableObject<Env> {
 		if (!container.running) {
 			container.start({
 				image: container.images.base,
-				instance: "standard-2",
+				instance,
 				enableInternet: false,
 			});
 		}
-		await container.setInactivityTimeout(20_000);
+		await container.setInactivityTimeout(movieEncoder.idleMs);
 		// The first POST doubles as the readiness check. The encoder has no
 		// side effects. Retry transport failures during startup, never HTTP errors.
 		const deadline = Date.now() + 15_000;

@@ -8,9 +8,13 @@ import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from cards import frame
+from cards import LANDSCAPE, SETTINGS, SIZE, frame
 
-LIMIT = 16 * 1024 * 1024
+LIMIT = LANDSCAPE["maxAssetBytes"]
+FPS = SETTINGS["media"]["framesPerSecond"]
+SAMPLE_RATE = SETTINGS["media"]["audioSampleRate"]
+MAX_FRAMES = FPS * LANDSCAPE["maxImportSeconds"]
+WIDTH, HEIGHT = SIZE
 
 
 def box(data, path):
@@ -30,7 +34,7 @@ def box(data, path):
     return data
 
 
-def package(path, audio):
+def package(path, audio, max_frames=MAX_FRAMES):
     if path.stat().st_size > LIMIT:
         raise ValueError("Output too large")
     data = path.read_bytes()
@@ -40,7 +44,7 @@ def package(path, audio):
     _, fixed, count = struct.unpack_from(">III", box(table, "stsz"))
     sizes = [fixed] * count if fixed else list(struct.unpack_from(
         f">{count}I", box(table, "stsz"), 12))
-    if not count or sum(sizes) != len(samples) or (not audio and count > 450):
+    if not count or sum(sizes) != len(samples) or (not audio and count > max_frames):
         raise ValueError("Invalid sample sizes")
     if audio:
         # AAC-LC at 48 kHz. Preserve the encoder delay in the movie edit list.
@@ -63,21 +67,21 @@ def encode(kind, body, directory):
     args = ["ffmpeg", "-nostdin", "-v", "error", "-threads", "2", "-filter_threads", "1"]
     if kind == "card":
         spec = json.loads(body)
-        args += ["-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", "1280x720",
-                 "-framerate", "30", "-i", "pipe:0"]
+        args += ["-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{WIDTH}x{HEIGHT}",
+                 "-framerate", str(FPS), "-i", "pipe:0"]
     else:
         source.write_bytes(body)
         args += ["-protocol_whitelist", "file", "-f", "wav" if kind == "audio" else "mov",
                  "-i", str(source)]
     if kind == "audio":
-        args += ["-map", "0:a:0", "-t", "601", "-c:a", "aac", "-b:a", "128k",
-                 "-ar", "48000", "-ac", "2"]
+        args += ["-map", "0:a:0", "-t", str(LANDSCAPE["maxMovieSeconds"] + 1), "-c:a", "aac", "-b:a", "128k",
+                 "-ar", str(SAMPLE_RATE), "-ac", "2"]
     else:
-        args += ["-map", "0:v:0", "-frames:v", "451", "-vf",
-                 "fps=30,scale=1280:720:force_original_aspect_ratio=decrease,"
-                 "pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p",
+        args += ["-map", "0:v:0", "-frames:v", str(MAX_FRAMES + 1), "-vf",
+                 f"fps={FPS},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,"
+                 f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p",
                  "-c:v", "libx264", "-threads", "2", "-preset", "veryfast",
-                 "-crf", "19", "-g", "450", "-bf", "0", "-sc_threshold", "0",
+                 "-crf", "19", "-g", str(MAX_FRAMES), "-bf", "0", "-sc_threshold", "0",
                  "-profile:v", "high", "-level:v", "3.1", "-color_range", "tv",
                  "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
     args += ["-map_metadata", "-1", "-write_btrt", "0", "-fs", str(LIMIT+65536), str(path)]

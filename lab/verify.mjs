@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { createCanvas } from "@napi-rs/canvas";
 import { films, paint, seconds, frames, fps, sampleRate } from "./films.mjs";
 
+import { defaultResolution } from "./domain/render-settings.mjs";
+const { width, height } = defaultResolution;
 const folders = process.argv.slice(2);
 if (!folders.length) {
 	folders.push("out/native");
@@ -28,8 +30,8 @@ for (const folder of folders) {
 		assert.equal(stats.film, film.id);
 		assert.equal(stats.bytes, Number(probe.format.size));
 		assert.equal(video.codec_name, "h264");
-		assert.equal(video.width, 1080);
-		assert.equal(video.height, 1920);
+		assert.equal(video.width, width);
+		assert.equal(video.height, height);
 		assert.equal(Number(video.nb_frames), frames);
 		assert.equal(video.avg_frame_rate, fps + "/1");
 		assert.equal(Number(video.duration), seconds);
@@ -40,7 +42,7 @@ for (const folder of folders) {
 		assert.equal(Number(video.start_time), 0);
 		const decode = (...args) =>
 			execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-xerror", "-i", path, ...args, "-"], {
-				maxBuffer: 12 * 1024 * 1024,
+				maxBuffer: Math.max(frames * 72 * 128 * 3, Math.ceil(seconds + 1) * sampleRate * 2),
 			});
 		const rgb = decode(
 			"-an",
@@ -53,12 +55,13 @@ for (const folder of folders) {
 		);
 		const size = 72 * 128 * 3;
 		assert.equal(rgb.length, frames * size);
-		const reference = createCanvas(1080, 1920),
+		const reference = createCanvas(width, height),
 			tiny = createCanvas(72, 128);
 		const c = tiny.getContext("2d");
 		c.imageSmoothingQuality = "high";
 		let worst = 0;
-		for (const n of [24, 75, 116, 161, 207, 249, 302, 346]) {
+		for (const fraction of [0.067, 0.21, 0.324, 0.448, 0.576, 0.692, 0.84, 0.962]) {
+			const n = Math.floor(frames * fraction);
 			paint(reference, film, n);
 			c.drawImage(reference, 0, 0, 72, 128);
 			const pixels = tiny.data();

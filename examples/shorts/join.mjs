@@ -3,9 +3,20 @@ import { readFile, writeFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { parse, join as pathJoin } from "node:path";
 import { text as readText } from "node:stream/consumers";
-import { link, unpack } from "../../src/mp4.ts";
+import { linkMovie, unpack } from "../../src/domain/link-movie.ts";
 
-const [output, ...paths] = process.argv.slice(2);
+// The offline study owns the timing of its pre-rendered tracks.
+const [output, frameRate, sampleRate, frameCount, ...paths] = process.argv.slice(2);
+const movieFormat = {
+	rate: Number(sampleRate),
+	ticks: Number(sampleRate) / Number(frameRate),
+	maxShots: paths.length - 1,
+	maxMovieSeconds: Number(frameCount) / Number(frameRate),
+};
+if (!Object.values(movieFormat).every((value) => Number.isSafeInteger(value) && value > 0)) {
+	throw new Error("Invalid study format");
+}
+const link = linkMovie.bind(null, movieFormat);
 const read = (file) => readFile(new URL(file, import.meta.url), "utf8");
 const buffers = await Promise.all(paths.map((path) => readFile(path)));
 const inputs = paths.map((key, i) => {
@@ -15,14 +26,22 @@ const inputs = paths.map((key, i) => {
 const recipe = await readText(process.stdin);
 if (recipe) {
 	const template = await read("./studio.html");
-	const linker = stripTypeScriptTypes(await read("../../src/mp4.ts"));
+	const linker = stripTypeScriptTypes(await read("../../src/domain/link-movie.ts"));
 	const editor = await read("./studio.mjs");
 	// Only base64 enters the inline module, even for an untrusted caption.
 	const payload = JSON.stringify({
 		cut: Buffer.from(recipe).toString("base64"),
 		parts: buffers.map((b) => b.toString("base64")),
 	});
-	const script = [linker, editor, "createStudio(" + payload + ", link, unpack);"].join("\n");
+	const script = [
+		linker,
+		editor,
+		"createStudio(" +
+			payload +
+			", linkMovie.bind(null," +
+			JSON.stringify(movieFormat) +
+			"), unpack);",
+	].join("\n");
 	const { dir, name } = parse(output);
 	await writeFile(
 		pathJoin(dir, name + ".html"),

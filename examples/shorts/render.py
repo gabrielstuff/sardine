@@ -13,7 +13,7 @@ import time
 import numpy
 import PIL
 from art import FONTS, W, H, draw
-from score import score
+from score import SAMPLE_RATE, score
 
 HERE = Path(__file__).resolve().parent
 ENCODER = HERE.parents[1] / "renderer"
@@ -66,7 +66,7 @@ def encode(movie, block, videos, cues):
             "-f",
             "s16le",
             "-ar",
-            "48000",
+            str(SAMPLE_RATE),
             "-ac",
             "1",
             "-i",
@@ -114,7 +114,7 @@ def encode(movie, block, videos, cues):
                     stream.write(draw(n, videos, cue).tobytes())
             if proc.wait():
                 raise RuntimeError("Video encoding failed")
-    return package(movie, block == "music")
+    return package(movie, block == "music", max_frames=BLOCK)
 
 
 def render(cut, output, sidecar, studio):
@@ -156,7 +156,7 @@ def render(cut, output, sidecar, studio):
             encoded.append(block)
         paths.append(path)
     subprocess.run(
-        ["node", HERE / "join.mjs", output, *paths],
+        ["node", HERE / "join.mjs", output, str(FPS), str(SAMPLE_RATE), str(FRAMES), *paths],
         input=json.dumps(cut).encode() if studio else b"",
         check=True,
     )

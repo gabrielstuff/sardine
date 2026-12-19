@@ -1,31 +1,36 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
-import { films, frames } from "./films.mjs";
+import { sceneIds, frames } from "./domain/render-settings.mjs";
+import { defaultInstance, labInstances, batchSize } from "./domain/instances.mjs";
 
 const origin = new URL(process.env.SARDINE_BENCH_URL);
 if (origin.protocol !== "https:" || !process.env.TOKEN) {
 	throw new Error("Provide an HTTPS SARDINE_BENCH_URL and TOKEN");
 }
-const runtime = process.env.SARDINE_SIZE ?? "standard-2";
-assert.ok(runtime === "standard-2" || runtime === "standard-4");
+const runtime = process.env.SARDINE_SIZE ?? defaultInstance;
+assert.ok(Object.hasOwn(labInstances, runtime), "Unknown Container size");
 const headers = { Authorization: "Bearer " + process.env.TOKEN, "x-instance": runtime };
-const output = runtime === "standard-4" ? "out/cloud4" : "out/cloud";
+const output = "out/" + labInstances[runtime];
 await mkdir(output, { recursive: true });
 const subset = process.argv.slice(2);
-const picks = subset.length ? subset.map((id) => films.find((f) => f.id === id)) : films;
-assert.ok(picks.length > 0 && picks.every(Boolean) && new Set(picks).size === picks.length);
-const denied = await fetch(new URL("/metro", origin), { method: "POST", redirect: "error" });
+const picks = subset.length ? subset : sceneIds;
+assert.ok(
+	picks.length > 0 &&
+		picks.every((id) => sceneIds.includes(id)) &&
+		new Set(picks).size === picks.length,
+);
+const denied = await fetch(new URL("/" + picks[0], origin), { method: "POST", redirect: "error" });
 assert.equal(denied.status, 401);
-const unknown = await fetch(new URL("/unknown", origin), {
+const unknown = await fetch(new URL("/invalid/scene", origin), {
 	method: "POST",
 	redirect: "error",
 	headers,
 });
 assert.equal(unknown.status, 404);
-async function measure(film) {
+async function measure(sceneId) {
 	const startedAt = new Date().toISOString();
 	const started = performance.now();
-	const result = await fetch(new URL("/" + film.id, origin), {
+	const result = await fetch(new URL("/" + sceneId, origin), {
 		method: "POST",
 		headers,
 		redirect: "error",
@@ -33,7 +38,7 @@ async function measure(film) {
 	});
 	if (!result.ok) {
 		throw new Error(
-			film.id + " status " + result.status + " " + (await result.text()).slice(0, 180),
+			sceneId + " status " + result.status + " " + (await result.text()).slice(0, 180),
 		);
 	}
 	const data = new Uint8Array(await result.arrayBuffer());
@@ -41,7 +46,7 @@ async function measure(film) {
 	assert.equal(result.headers.get("x-instance"), runtime);
 	const sample = result.headers.get("x-sample");
 	assert.ok(sample, "Missing sample ID. Verify the deployment version.");
-	assert.equal(stats.film, film.id);
+	assert.equal(stats.film, sceneId);
 	assert.equal(stats.bytes, data.length);
 	assert.equal(stats.frames, frames);
 	const readyMs = Number(result.headers.get("x-start-ms")),
@@ -57,12 +62,12 @@ async function measure(film) {
 		downloadedMs: Math.round(performance.now() - started),
 		runtime,
 	};
-	await writeFile(output + "/" + film.id + ".mp4", data);
-	await writeFile(output + "/" + film.id + ".json", JSON.stringify(report, null, 2) + "\n");
+	await writeFile(output + "/" + sceneId + ".mp4", data);
+	await writeFile(output + "/" + sceneId + ".json", JSON.stringify(report, null, 2) + "\n");
 	process.stdout.write(JSON.stringify(report) + "\n");
 }
-for (let i = 0; i < picks.length; i += 3) {
-	const results = await Promise.allSettled(picks.slice(i, i + 3).map(measure));
+for (let i = 0; i < picks.length; i += batchSize) {
+	const results = await Promise.allSettled(picks.slice(i, i + batchSize).map(measure));
 	for (const item of results) {
 		if (item.status === "rejected") {
 			throw item.reason;

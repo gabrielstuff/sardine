@@ -10,6 +10,7 @@ Choose a film and press Play for a silent preview. Select a resolution, render, 
 
 ```sh
 npm ci
+npm run test:lab
 npm run lab
 npm run lab:browser
 npm run lab:server
@@ -18,18 +19,22 @@ npm run lab:verify -- out/browser out/native
 
 The browser test uses an installed Chrome via Playwright. Set `CHROME_CHANNEL` for another compatible installation. The local encoder needs FFmpeg with libx264. Verification also needs ffprobe. The Node path measures process CPU plus FFmpeg CPU. A Linux cgroup counter can include other processes on a shared host.
 
-Pick one scene with `npm run lab:server -- reef`. The available IDs are `metro`, `data`, `reef`, `engine`, `type` and `sound`. The static bundle goes into `out/sardine-lab/`. Serve that directory on localhost or HTTPS. For Cloudflare static hosting, copy its three files to a clean directory outside any Worker project. Choose a unique directory name, enter it and use `cf deploy . --dry-run` before `cf deploy .`. The directory name becomes the Worker name. A live deployment can replace an existing site.
+Pick one scene with `npm run lab:server -- reef`. Find every available ID in `portrait.sceneIds` in [sardine.config.json](../sardine.config.json). The static bundle goes into `out/sardine-lab/`. Serve that directory on localhost or HTTPS. For Cloudflare static hosting, copy its three files to a clean directory outside any Worker project. Choose a unique directory name, enter it and use `cf deploy . --dry-run` before `cf deploy .`. The directory name becomes the Worker name. A live deployment can replace an existing site.
 
-## Add a scene with an agent
+## Add or remove a scene
 
-1. Edit [films.mjs](films.mjs). Register an ID, title, style, drawing function and MIDI root. Use a simple lowercase ID. Set the title and style in trusted source.
-2. Draw on the 720 × 1280 design grid. The renderer scales the context. `t` is the frame number divided by 30. `b` advances every three seconds. Draw a full background. Keep motion deterministic so a seek and a sequential render show the same action.
-3. Edit `score` for music or sound cues. It produces 48 kHz mono float samples. The test scripts expect a 12-second composition.
-4. Add the ID to the allowlist in [worker.ts](worker.ts) for remote jobs. Run both renderers and inspect the outputs. The two environments can use different fonts and encoders. Keep arbitrary code outside the public request path.
+1. Copy [scenes/reef.mjs](scenes/reef.mjs) to `scenes/harbor.mjs`. Set the title, style, episode, drawing function and music in that module. Keep its episode and melody independent of list order.
+2. Add `"harbor"` to `portrait.sceneIds` in [sardine.config.json](../sardine.config.json). Use lowercase letters, digits and hyphens. Start with a letter. The IDs `ready`, `usage` and `results` have other uses. Only add trusted source code.
+3. Run `npm run test:lab`, `npm run lab:dev` and `npm run lab:server -- harbor`. Visit the local site at `/#harbor` and inspect `out/native/harbor.mp4`. Rebuild and deploy both targets to publish the scene.
+4. To remove it, delete the ID and its module. Run the tests again. Keep at least one scene. The browser menu, Worker routes, CLI, metering and reports all use the same list. Archive old measurement sets before changing the catalog.
+
+The [scene loader](films.mjs) calls `draw(context, time, section)` on a 720 × 1280 grid. Each of four sections has three seconds of authored animation. Playback scales this clock to the configured section duration. Draw a complete frame at every time. The [music synthesizer](domain/music.mjs) uses the same section clock. Choose a stable MIDI root and stride or implement `music(note, section)` as in [the signal diagram](scenes/sound.mjs).
+
+The browser [encoder](browser/encode-mp4.mjs) accepts a progress callback. The [FFmpeg encoder](ffmpeg.mjs) returns bytes and measurements to the CLI or HTTP handler. Neither scene modules nor the shared drawing and music functions need a browser, a filesystem or a Cloudflare binding. The [cost calculator](domain/container-cost.mjs) accepts measured counters and rates. A replay uses the rates saved with each measurement.
 
 ## Deploy the private server test
 
-The dedicated lab Worker uses a separate configuration in this folder. Install the lab build dependencies in addition to the root dependencies. Use Docker, a Workers Paid account and a Cloudflare CLI profile. Inspect the target account and check the names in [cloudflare.config.ts](cloudflare.config.ts) before deployment.
+The dedicated lab Worker uses a separate configuration in this folder. Install the lab build dependencies in addition to the root dependencies. Use Docker, a Workers Paid account and a Cloudflare CLI profile. Inspect the target account and check the names in [sardine.config.json](../sardine.config.json) before deployment.
 
 ```sh
 npm ci --prefix lab
@@ -45,7 +50,7 @@ Use a new private token. Pass `--profile NAME` to each cf command if needed. The
 
 ## Measure a run
 
-Set `SARDINE_BENCH_URL` to the HTTPS origin returned for **your private Worker**. The commands below run six fresh jobs on each size. Each group can render three films concurrently. A successful response includes the movie and its sample ID. Output files replace earlier results with the same names. Archive earlier results before repeating a series.
+Set `SARDINE_BENCH_URL` to the HTTPS origin returned for **your private Worker**. The commands below run six fresh jobs on each size. The default batch size is three. A successful response includes the movie and its sample ID. Output files replace earlier results with the same names. Archive earlier results before repeating a series.
 
 ```sh
 npm run lab:cloud
@@ -65,7 +70,7 @@ npm run lab:usage -- out/cloud4
 npm run lab:report
 ```
 
-[usage.mjs](usage.mjs) groups Cloudflare usage by sample, film, tier and placement. It rejects incomplete usage and duplicate placements. Repeat the query after a delay if counters are still arriving. This does not start another render. Check the rates before using the calculator for a new billing period. It reports gross Container compute before monthly allowances.
+[usage.mjs](usage.mjs) groups Cloudflare usage by sample, film, tier and placement. It rejects incomplete usage and duplicate placements. Repeat the query after a delay if counters are still arriving. This does not start another render. Check `cloudflare.prices` before using the calculator for a new billing period. The rates are USD per vCPU-second, GiB-second of memory and GB-second of disk. It reports gross Container compute before monthly allowances.
 
 [report.mjs](report.mjs) also needs `out/native` and `out/hosted`. To produce the hosted dataset, run `npm run lab:browser -- https://sardine-lab.echo-null.workers.dev` against the same deployed revision. The script writes `out/results.csv` and `out/results.json`. It verifies sample IDs and price arithmetic, compares file hashes, then decodes and compares mismatching pairs.
 

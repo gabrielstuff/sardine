@@ -283,7 +283,7 @@
 		</header>
 		<main>
 			<figure>
-				<canvas width="540" height="960" aria-label="Silent animation preview"></canvas>
+				<canvas aria-label="Silent animation preview"></canvas>
 				<video hidden controls playsinline aria-label="Finished film with sound"></video>
 				<aside>
 					<button id="play" aria-label="Play preview">▶</button
@@ -291,24 +291,20 @@
 						id="seek"
 						type="range"
 						min="0"
-						max="359"
 						value="0"
 						aria-label="Preview frame"
 					/><output></output>
 				</aside>
 			</figure>
 			<section>
-				<p class="index">RENDER LAB &nbsp; / &nbsp; 12 SECONDS &nbsp; / &nbsp; 30 FPS</p>
-				<h1>Six films. <i>One browser.</i></h1>
+				<p class="index"></p>
+				<h1><span id="film-count"></span>. <i>One browser.</i></h1>
 				<ol aria-label="Select a film"></ol>
 				<div class="row">
-					<select aria-label="Output resolution">
-						<option value="1080">1080 × 1920</option>
-						<option value="720">720 × 1280</option>
-					</select>
+					<select aria-label="Output resolution"></select>
 					<button id="render">Render MP4 <span>→</span></button>
 				</div>
-				<progress value="0" max="360" aria-label="Encoded frames"></progress>
+				<progress value="0" aria-label="Encoded frames"></progress>
 				<p role="status" id="status">Preview is silent. Render to hear the soundtrack.</p>
 				<div id="files"></div>
 			</section>
@@ -320,6 +316,6 @@
 			>
 			<span>Cloudflare render compute &nbsp; $0</span>
 		</footer>
-		<script type="module" src="./app.js"></script>
+		<script type="module" src="./web.mjs"></script>
 	</body>
 </html>

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
-import { films } from "./films.mjs";
+import { sceneIds } from "./domain/render-settings.mjs";
+import { labInstances, defaultInstance } from "./domain/instances.mjs";
+import { containerCost, prices } from "./domain/container-cost.mjs";
 
 const {
 	CLOUDFLARE_API_TOKEN: token,
@@ -15,9 +17,9 @@ const app = application?.replace(
 if (!token || !account || !app) {
 	throw new Error("Provide an Analytics Read token, account ID and Container application ID");
 }
-const folder = process.argv[2] || "out/cloud";
+const folder = process.argv[2] || "out/" + labInstances[defaultInstance];
 const reports = await Promise.all(
-	films.map(async ({ id }) => JSON.parse(await readFile(folder + "/" + id + ".json"))),
+	sceneIds.map(async (id) => JSON.parse(await readFile(folder + "/" + id + ".json"))),
 );
 const start = new Date(Math.min(...reports.map((r) => Date.parse(r.startedAt))) - 7000)
 	.toISOString()
@@ -45,7 +47,6 @@ if (result.errors?.length) {
 	throw new Error(result.errors[0].message);
 }
 const rows = result.data.viewer.accounts[0].containersUsageAdaptiveGroups;
-const prices = { cpu: 0.00002, memory: 0.0000025, disk: 0.00000007 };
 const costs = [];
 for (const report of reports) {
 	assert.ok(report.sample && report.runtime, "Missing sample ID or instance type");
@@ -68,9 +69,7 @@ for (const report of reports) {
 	) {
 		continue;
 	}
-	const gibSeconds = allocatedMemory / 2 ** 30,
-		gbSeconds = allocatedDisk / 1e9;
-	const grossUsd = cpuTimeSec * prices.cpu + gibSeconds * prices.memory + gbSeconds * prices.disk;
+	const { gibSeconds, gbSeconds, grossUsd } = containerCost(matching[0].sum);
 	costs.push({
 		film: report.film,
 		sample: report.sample,

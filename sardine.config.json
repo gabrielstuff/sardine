@@ -1,0 +1,52 @@
+{
+	"media": {
+		"framesPerSecond": 30,
+		"audioSampleRate": 48000
+	},
+	"portrait": {
+		"sceneIds": ["metro", "data", "reef", "engine", "type", "sound"],
+		"sectionSeconds": 3,
+		"outputWidths": [1080, 720],
+		"previewWidth": 540,
+		"keyframeSeconds": 2
+	},
+	"landscape": {
+		"width": 1280,
+		"height": 720,
+		"maxMovieSeconds": 600,
+		"maxShots": 256,
+		"maxImportSeconds": 15,
+		"maxAssetBytes": 16777216,
+		"maxRecipeBytes": 65536,
+		"maxTextLength": 48,
+		"maxMotionFrames": 120,
+		"cacheRevision": "sardine-v2",
+		"palettes": {
+			"abyss": ["#061e33", "#fff4d6", "#f35b39", "#1a5270"],
+			"coral": ["#fa603a", "#171d2d", "#fff7da", "#d6452f"],
+			"paper": ["#fff4d6", "#0a3449", "#f34c25", "#ebd9b8"]
+		}
+	},
+	"cloudflare": {
+		"compatibilityDate": "2026-12-16",
+		"movieWorker": "sardine",
+		"labWorker": "sardine-measure",
+		"movieEncoder": {
+			"lanes": 4,
+			"instance": "standard-2",
+			"maxPendingJobs": 8,
+			"maxPendingBytes": 33554432,
+			"idleMs": 20000
+		},
+		"instances": {
+			"standard-2": "cloud",
+			"standard-4": "cloud4"
+		},
+		"batchSize": 3,
+		"prices": {
+			"cpu": 0.00002,
+			"memory": 0.0000025,
+			"disk": 7e-8
+		}
+	}
+}

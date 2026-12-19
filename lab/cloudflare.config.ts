@@ -1,15 +1,18 @@
+import { deployment } from "../scripts/deployment-settings.mjs";
 import { bindings, defineConfig, defineContainer, exports } from "cf/config";
 import * as entrypoint from "./worker.ts" with { type: "cf-worker" };
+
+const { compatibilityDate, labWorker: workerName } = deployment;
 const machine = defineContainer({
-	name: "sardine-measure-box",
+	name: workerName + "-box",
 	schedulingPolicy: "durable-object",
-	images: { base: { dockerfile: "./Dockerfile" } },
+	images: { base: { buildContext: "..", dockerfile: "./Dockerfile" } },
 });
 export default defineConfig({
 	containers: [machine],
 	worker: {
-		name: "sardine-measure",
-		compatibilityDate: "2026-12-16",
+		name: workerName,
+		compatibilityDate,
 		entrypoint,
 		env: { TOKEN: bindings.secret() },
 		exports: { Encoder: exports.durableObject({ storage: "sqlite", container: machine }) },

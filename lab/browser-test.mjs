@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { films, frames, fps } from "./films.mjs";
+import { resolutions, defaultResolution } from "./domain/render-settings.mjs";
 const supplied = process.argv[2];
 const target = supplied ? "out/hosted" : "out/browser";
 await mkdir(target, { recursive: true });
@@ -45,6 +46,10 @@ try {
 	const response = await page.goto(url);
 	assert.equal(response.status(), 200);
 	await page.waitForSelector("li button");
+	assert.equal(await page.locator("li button").count(), films.length);
+	assert.equal(await page.locator("#seek").getAttribute("max"), String(frames - 1));
+	assert.equal(await page.locator("option").count(), resolutions.length);
+	assert.equal(await page.locator("progress").getAttribute("max"), String(frames));
 	await page.getByLabel("Play preview").click();
 	await page.waitForFunction(() => Number(document.querySelector("input").value) > 3);
 	await page.getByLabel("Pause preview").click();
@@ -74,13 +79,15 @@ try {
 		assert.equal(report.film, film.id);
 		assert.equal(report.frames, frames);
 		assert.equal(report.fps, fps);
+		assert.equal(report.width, defaultResolution.width);
+		assert.equal(report.height, defaultResolution.height);
 		assert.equal(report.bytes, (await readFile(target + "/" + film.id + ".mp4")).byteLength);
 		assert.equal(report.cloudRenderUsd, 0);
 		reports.push(report);
 		process.stdout.write(JSON.stringify(report) + "\n");
 	}
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.locator('[data-id="reef"]').click();
+	await page.locator("li button").first().click();
 	await page.screenshot({ path: target + "/mobile.png", fullPage: true, animations: "disabled" });
 	assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
 	assert.deepEqual(errors, []);

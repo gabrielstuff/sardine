@@ -27,7 +27,7 @@ These are local observations for a simple 720p graphic template. They do not pre
 
 ## How Sardine makes a cut
 
-1. A Worker validates the timeline. It hashes the renderer revision and the inputs that affect pixels. For a title these are the label, title, palette and motion length. Position and display duration belong to the edit.
+1. A Worker validates the timeline. The [asset identity function](../src/domain/asset-identity.ts) hashes the renderer revision, relevant encoding settings and source bytes. Title bytes include the label, title, resolved palette colors and motion length. Position and display duration belong to the edit.
 2. On a cache miss the Worker chooses one of four named Durable Objects by hash. Each one queues work, rechecks R2 and starts a network-isolated FFmpeg Container on demand. A completed asset has an immutable media object and a separate index. Concurrent identical requests converge on the same encoder. A lost response can be retried.
 3. The Worker builds an ordinary progressive MP4 header. It interleaves video and one continuous soundtrack at cut boundaries. It saves the header and an ordered list of R2 byte ranges. No final encoder reads all the footage. The movie ID covers both the header and the referenced bytes through their hashes.
 4. A player or downloader asks for part or all of the MP4. The Worker maps that request to the header and only the overlapping ranges. A request can reuse up to 4 MiB of repeated media in memory. An [R2 range read](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/) supplies each other extent. A [fixed-length stream](https://developers.cloudflare.com/workers/runtime-apis/streams/transformstream/) preserves the HTTP length without buffering the movie.
