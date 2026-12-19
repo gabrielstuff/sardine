@@ -1,3 +1,5 @@
+import { studioPainter } from "../../lab/domain/studio-painter.mjs";
+import { createCanvas } from "../engine/canvas.mjs";
 import { expect, it } from "vitest";
 import { compose, frameCount, sampleRate } from "../domain/composition.mjs";
 import { preview } from "../engine/picture.mjs";
@@ -117,4 +119,26 @@ it("distinguishes fades, wipes and low contrast cuts", () => {
 	expect(detect([50, 240], [0, 0], [90, 200]).transition).toBe("fade");
 	expect(detect([40, 40], [200, 200], [60, 200]).transition).toBe("slide");
 	expect(detect([40, 40], [58, 58], [58, 58])).toMatchObject({ cuts: [0.5], transition: "cut" });
+});
+
+it("keeps the caption area clear of prints and shadows across all formats", () => {
+	const photo = createCanvas(8, 8);
+	photo.getContext("2d").fillRect(0, 0, 8, 8);
+	const paint = studioPainter(createCanvas);
+	const film = draftFilm({ photoCount: 6 });
+	for (const [aspect, [width, height]] of Object.entries(studio.formats)) {
+		const canvas = createCanvas(width / 2, height / 2);
+		for (const index of [0, 5, 12, 59]) {
+			paint(canvas, film.shots[1], index, 60, fps, [photo, photo]);
+			const start = Math.floor(canvas.height * 0.82);
+			const { data } = canvas
+				.getContext("2d")
+				.getImageData(0, start, canvas.width, canvas.height - start);
+			// Cream paper and grain are lighter than the shadow.
+			expect(
+				data.some((value, channel) => channel % 4 === 0 && value < 220),
+				aspect + " frame " + index,
+			).toBe(false);
+		}
+	}
 });

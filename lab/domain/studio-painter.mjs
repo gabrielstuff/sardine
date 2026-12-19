@@ -71,7 +71,16 @@ function print(ctx, img, x, y, w, h, rotation, t, paperEdge, number) {
 		0.45 + (t - 0.5) * 0.11,
 		1.04 + t * 0.03,
 	);
-	label(ctx, number, -w / 2 + pad, h / 2 - pad * 1.6, pad * 1.35, ink);
+	const right = rotation > 0;
+	label(
+		ctx,
+		number,
+		right ? w / 2 - pad : -w / 2 + pad,
+		h / 2 - pad * 1.6,
+		pad * 1.35,
+		ink,
+		right ? "right" : "left",
+	);
 	ctx.restore();
 }
 function album(ctx, images, page, t, w, h, entrance) {
@@ -89,8 +98,9 @@ function album(ctx, images, page, t, w, h, entrance) {
 			const s = short * (0.0007 + random(i) * 0.002);
 			rect(ctx, random(i * 17) * w, random(i * 36) * h, s, s, "#694c3328");
 		}
-		const vertical = portrait || !wide;
-		const dy = (1 - entrance) * short * 0.07;
+		const vertical = !wide;
+		// Leave the bottom fifth clear for a two-line caption, even during entry.
+		const dy = (1 - entrance) * short * (vertical ? 0.07 : 0.018);
 		if (vertical) {
 			print(
 				ctx,
@@ -108,9 +118,9 @@ function album(ctx, images, page, t, w, h, entrance) {
 				ctx,
 				image(0),
 				w * 0.37,
-				h * 0.56 - dy,
+				h * 0.536 - dy,
 				w * 0.606,
-				h * 0.445,
+				h * 0.428,
 				-0.097 + 0.04 * t,
 				t,
 				"#fffcf2",
@@ -121,9 +131,9 @@ function album(ctx, images, page, t, w, h, entrance) {
 				ctx,
 				image(1),
 				w * 0.694,
-				h * 0.485 + dy,
+				h * 0.447 + dy,
 				w * 0.403,
-				h * 0.676,
+				h * 0.589,
 				0.086 - 0.03 * t,
 				t,
 				paper,
@@ -133,9 +143,9 @@ function album(ctx, images, page, t, w, h, entrance) {
 				ctx,
 				image(0),
 				w * 0.308,
-				h * 0.467 - dy,
+				h * 0.442 - dy,
 				w * 0.44,
-				h * 0.655,
+				h * 0.605,
 				-0.085 + 0.04 * t,
 				t,
 				"#fffcf2",
