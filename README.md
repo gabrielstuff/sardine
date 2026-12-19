@@ -43,14 +43,15 @@ Reference analysis samples six frames per second for up to 30 seconds. Shots nee
 
 The [Cloudflare setup](https://developers.cloudflare.com/workers/platform/deploy-buttons/) creates a copy of the source and connects it to Workers Builds. Push to your copy's production branch to update your site. The button publishes only Studio. It needs no Docker, R2 bucket, API key or paid Container. For the private render service, follow the [agent guide](agent/README.md#use-your-own-cloudflare-account).
 
-### With a ZIP and no Git account
+### Upload the Studio ZIP to a Worker without Git
 
 1. Download the [Studio ZIP](https://sardine-lab.echo-null.workers.dev/sardine-studio.zip). Keep it zipped. The source archive from GitHub contains different files.
-2. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) in your own account. Select **Create application**, then **Get started** for Pages and **Drag and drop your files**.
-3. Choose a project name. Drop the ZIP and deploy it. Open the assigned `pages.dev` address, create the example MP4 and play it with sound.
-4. To update, create a new deployment inside the same Pages project and upload a new ZIP. Check the preview before promoting it.
+2. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) in your account. Select **Create application**, then **Upload your static files**.
+3. Upload the ZIP. Check that the file list includes `index.html` and the `_nuxt` folder. Choose an unused Worker name and select **Deploy**.
+4. Open your new `workers.dev` address in desktop Chrome. Select **Export MP4**, play the result and select **Save MP4**.
+5. To update, open that Worker, select **New deployment**, upload the new Studio ZIP and select **Deploy**.
 
-This uses [Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/). The static files fit the [Free plan limits](https://developers.cloudflare.com/pages/platform/limits/). No domain purchase, Docker, access token, storage bucket or paid Container is required. Cloudflare hosts the application. Each viewer supplies the render compute. A Direct Upload project cannot later switch to Git integration. Create a separate project if you want that workflow.
+The ZIP contains the built Nuxt 5 alpha frontend. [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) serves the editor on Workers Free. The browser renders and encodes the video. This setup needs no build command, API token, R2 bucket or paid Container.
 
 ### With source code and the Cloudflare CLI
 
