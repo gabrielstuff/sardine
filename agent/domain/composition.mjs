@@ -126,6 +126,38 @@ const grid = percentages
 	.describe(
 		"Show shares of one total as 100 cells. Use two to six positive whole percentages adding to 100. A leading question shows the largest value before revealing labels with their values.",
 	);
+const tooth = z
+	.strictObject({
+		style: z.enum(["pixel", "atlas"]),
+		stage: z.enum([
+			"intro",
+			"extraction",
+			"clot",
+			"rewind",
+			"resorption",
+			"loose",
+			"shedding",
+			"healing",
+			"eruption",
+			"smile",
+		]),
+		cues: z
+			.array(
+				z.strictObject({
+					at: time,
+					tag: label.max(28).optional(),
+					heading: heading.max(2),
+					target: z
+						.enum(["crown", "root", "successor", "platelets", "fibrin", "macrophage", "gum"])
+						.optional(),
+				}),
+			)
+			.max(8)
+			.optional(),
+	})
+	.describe(
+		"A 9:16 illustration of baby tooth loss. Each stage fills its shot. Optional French or English labels start at local times in seconds.",
+	);
 const dimension = z.number().int().min(180).max(3840).multipleOf(2);
 const overlay = z
 	.strictObject({
@@ -157,6 +189,7 @@ export const shotSchema = z.strictObject({
 	caption: label.optional(),
 	percentages: z.union([percentages, grid]).optional(),
 	tiers: tiers.optional(),
+	tooth: tooth.optional(),
 	ranking: ranking.optional(),
 	graphic: z.enum(["orbit", "bars", "wave", "none"]).optional(),
 	values: z.array(z.number().positive().max(1e6)).min(1).max(12).optional(),
@@ -234,7 +267,7 @@ export function compose(input) {
 		if (frames < 1) {
 			throw new Error("Shot shorter than one frame: " + shot.id);
 		}
-		const layouts = [shot.percentages, shot.ranking, shot.tiers].filter(Boolean);
+		const layouts = [shot.percentages, shot.ranking, shot.tiers, shot.tooth].filter(Boolean);
 		const [portrait] = layouts;
 		if (
 			(shot.scene || portrait) &&
@@ -257,7 +290,12 @@ export function compose(input) {
 		) {
 			throw new Error("Use one portrait layout in its own 9:16 shot without a caption");
 		}
-		if (shot.tiers) {
+		if (shot.tooth) {
+			const cues = shot.tooth.cues ?? [];
+			if (cues.some((cue, index) => (cues[index + 1]?.at ?? shot.seconds) - cue.at < 0.5 - 1e-9)) {
+				throw new Error("Allow at least half a second per tooth label");
+			}
+		} else if (shot.tiers) {
 			validateTiers(shot.tiers, shot.seconds);
 		} else if (portrait) {
 			const { entries, endCard, layout, heading } = portrait;

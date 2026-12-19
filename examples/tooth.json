@@ -1,0 +1,125 @@
+{
+	"title": "A baby tooth",
+	"width": 720,
+	"height": 1280,
+	"fps": 30,
+	"shots": [
+		{
+			"id": "intro",
+			"seconds": 2,
+			"tooth": {
+				"style": "atlas",
+				"stage": "intro",
+				"cues": [
+					{
+						"at": 0,
+						"heading": ["What happens beneath the gum?"]
+					}
+				]
+			}
+		},
+		{
+			"id": "resorption",
+			"seconds": 3,
+			"tooth": {
+				"style": "atlas",
+				"stage": "resorption",
+				"cues": [
+					{
+						"at": 0,
+						"heading": ["The root gets shorter."],
+						"target": "root"
+					}
+				]
+			}
+		},
+		{
+			"id": "loose",
+			"seconds": 1.5,
+			"tooth": {
+				"style": "atlas",
+				"stage": "loose",
+				"cues": [
+					{
+						"at": 0,
+						"heading": ["The tooth moves."],
+						"target": "crown"
+					}
+				]
+			}
+		},
+		{
+			"id": "shedding",
+			"seconds": 1.5,
+			"tooth": {
+				"style": "atlas",
+				"stage": "shedding",
+				"cues": [
+					{
+						"at": 0,
+						"heading": ["The tooth falls out."]
+					}
+				]
+			}
+		},
+		{
+			"id": "clot",
+			"seconds": 2,
+			"tooth": {
+				"style": "atlas",
+				"stage": "clot",
+				"cues": [
+					{
+						"at": 0,
+						"heading": ["A clot forms."],
+						"target": "platelets"
+					}
+				]
+			}
+		},
+		{
+			"id": "healing",
+			"seconds": 2,
+			"tooth": {
+				"style": "atlas",
+				"stage": "healing",
+				"cues": [
+					{
+						"at": 0,
+						"heading": ["The gum heals."],
+						"target": "gum"
+					}
+				]
+			}
+		},
+		{
+			"id": "eruption",
+			"seconds": 2,
+			"tooth": {
+				"style": "atlas",
+				"stage": "eruption",
+				"cues": [
+					{
+						"at": 0,
+						"heading": ["The new tooth appears."],
+						"target": "successor"
+					}
+				]
+			}
+		},
+		{
+			"id": "smile",
+			"seconds": 1.5,
+			"tooth": {
+				"style": "atlas",
+				"stage": "smile",
+				"cues": [
+					{
+						"at": 0,
+						"heading": ["A new smile."]
+					}
+				]
+			}
+		}
+	]
+}

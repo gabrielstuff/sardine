@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 // Load only the pinned faces. Host font substitutions can change line breaks.
 const previous = process.env.DISABLE_SYSTEM_FONTS_LOAD;
 process.env.DISABLE_SYSTEM_FONTS_LOAD = "1";
-const { createCanvas, GlobalFonts } = await import("@napi-rs/canvas");
+const { createCanvas, GlobalFonts, Path2D } = await import("@napi-rs/canvas");
 if (previous === undefined) {
 	delete process.env.DISABLE_SYSTEM_FONTS_LOAD;
 } else {
@@ -22,4 +22,4 @@ for (const weight of [600, 800]) {
 		throw new Error("Missing display font " + weight);
 	}
 }
-export { createCanvas };
+export { createCanvas, Path2D };

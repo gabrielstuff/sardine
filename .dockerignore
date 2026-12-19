@@ -21,4 +21,6 @@ agent/*
 !agent/domain/*.mjs
 !agent/engine/
 !agent/engine/*.mjs
+!agent/engine/tooth/
+!agent/engine/tooth/*.mjs
 !agent/Dockerfile

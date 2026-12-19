@@ -73,6 +73,19 @@ Set one `roundStarts` time per pair. Allow 1.5 seconds before the first landing,
 
 The [percentage grid](../examples/grid.json) shows one figure per percentage point. Give two to six positive whole percentages that add up to 100. Use categories that do not overlap. Keep grouped values together when individual shares are unknown. Set the first time to zero, or set a `question` and leave at least one second before the first reveal. The opening question shows the largest share. The figures keep their positions. The labels start in text order and sort by share after the last reveal. Use a single heading line. Allow one second per entry and per optional end card.
 
+## Animate a baby tooth
+
+```sh
+npx --offline sardine render examples/tooth.json --local --output tooth.mp4
+```
+
+The [tooth example](../examples/tooth.json) uses one `tooth` stage per 9:16 shot. Choose `atlas` for smooth drawings and large headings or `pixel` for a low-resolution drawing with sharp labels. Set the shot duration to control the speed. Each stage has its own camera and motion. You can render any stage independently.
+
+- For a chronological sequence use `intro`, `resorption`, `loose`, `shedding`, `clot`, `healing`, `eruption` and `smile`. Use `atlas` for natural shedding.
+- For a flashback start with `extraction`, `clot` and `rewind`, then cut to `resorption`. Both versions of `extraction` and the pixel version of `shedding` show forceps. The drawings simplify anatomy and time. Do not use the animation as instructions for tooth removal.
+- Add up to eight `cues` per shot. Set `at` in seconds from the start of the shot. Leave at least 0.5 seconds before the next cue or the end. Use one or two lines in `heading` (36 characters per line). The optional `tag` accepts 28 characters. Use a cue in place of a shot caption.
+- Point to a feature with `target`. Use `crown` or `root` before shedding, `platelets` or `fibrin` in the clot, `macrophage` or `gum` during healing and `successor` for the permanent tooth. Preview labels as the camera moves.
+
 ## Use your own Cloudflare account
 
 Use one trusted operator for each installation. The same bearer can access every movie and spend on every job. Keep the bucket private. Choose a unique `cloudflare.agentWorker` in [sardine.config.json](../sardine.config.json). The [Container service](https://developers.cloudflare.com/containers/platform/pricing/) needs Workers Paid. Use a Docker daemon and a signed-in Cloudflare CLI profile.
