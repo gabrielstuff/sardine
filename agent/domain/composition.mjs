@@ -27,6 +27,28 @@ const label = z
 	.max(180)
 	.regex(/^[^\p{C}]+$/u);
 const heading = z.array(label.max(36)).min(1).max(3);
+const endCard = z.strictObject({
+	at: time,
+	heading,
+	detail: label.max(52),
+	action: label.max(24),
+});
+const ranking = z
+	.strictObject({
+		layout: z.enum(["list", "podium"]),
+		brand: label.max(20),
+		heading: heading.max(2),
+		context: label.max(42).optional(),
+		source: label.max(68),
+		entries: z
+			.array(z.strictObject({ at: time, label: label.max(28) }))
+			.min(3)
+			.max(8),
+		endCard: endCard.extend({ footer: label.max(36).optional() }).optional(),
+	})
+	.describe(
+		"9:16 countdown, lowest rank first and winner last. Reveal times in seconds, at least half a second apart.",
+	);
 const percentages = z
 	.strictObject({
 		layout: z.enum(["counter", "chart"]),
@@ -46,14 +68,7 @@ const percentages = z
 			.min(2)
 			.max(5),
 		suffix: label.max(22).optional(),
-		endCard: z
-			.strictObject({
-				at: time,
-				heading,
-				detail: label.max(52),
-				action: label.max(24),
-			})
-			.optional(),
+		endCard: endCard.optional(),
 	})
 	.describe(
 		"9:16 percentage comparison. Start at zero seconds. Allow at least one second per entry and end card.",
@@ -88,6 +103,7 @@ export const shotSchema = z.strictObject({
 	label: label.optional(),
 	caption: label.optional(),
 	percentages: percentages.optional(),
+	ranking: ranking.optional(),
 	graphic: z.enum(["orbit", "bars", "wave", "none"]).optional(),
 	values: z.array(z.number().positive().max(1e6)).min(1).max(12).optional(),
 	background: hex.optional(),
@@ -131,8 +147,9 @@ export function compose(input) {
 		if (frames < 1) {
 			throw new Error("Shot shorter than one frame: " + shot.id);
 		}
+		const portrait = shot.percentages ?? shot.ranking;
 		if (
-			(shot.scene || shot.percentages) &&
+			(shot.scene || portrait) &&
 			[
 				shot.title,
 				shot.body,
@@ -144,13 +161,21 @@ export function compose(input) {
 				shot.accent,
 			].some((v) => v !== undefined)
 		) {
-			throw new Error("Use layers over a catalog scene or percentage comparison.");
+			throw new Error("Use layers over a catalog scene or a portrait layout.");
 		}
-		if (shot.percentages) {
-			if (shot.scene || shot.caption || width * 16 !== height * 9) {
-				throw new Error("A percentage comparison needs its own 9:16 shot without a caption");
+		if (portrait) {
+			if (
+				shot.scene ||
+				shot.caption ||
+				(shot.percentages && shot.ranking) ||
+				width * 16 !== height * 9
+			) {
+				throw new Error("Use one portrait layout in its own 9:16 shot without a caption");
 			}
-			const { entries, endCard, layout, heading } = shot.percentages;
+			const { entries, endCard, layout, heading } = portrait;
+			if (layout === "podium" && (endCard?.heading.length > 1 || endCard?.footer)) {
+				throw new Error("Use one podium end heading and no footer");
+			}
 			if (layout === "chart" && (heading.length > 2 || endCard?.heading.length > 2)) {
 				throw new Error("Chart headings permit two lines");
 			}
@@ -158,11 +183,15 @@ export function compose(input) {
 			if (endCard) {
 				times.push(endCard.at);
 			}
-			if (times[0] !== 0 || times.some((at, i) => (times[i + 1] ?? shot.seconds) - at < 1)) {
-				throw new Error("Start at zero and allow one second per entry and end card");
+			const minSeconds = shot.ranking ? 0.5 : 1;
+			if (shot.percentages && times[0] !== 0) {
+				throw new Error("Start comparisons at zero");
+			}
+			if (times.some((at, i) => (times[i + 1] ?? shot.seconds) - at < minSeconds - 1e-9)) {
+				throw new Error("Allow at least " + minSeconds + " seconds per entry and end card");
 			}
 		}
-		if (!shot.scene && !shot.percentages && !shot.title && !shot.layers?.length) {
+		if (!shot.scene && !portrait && !shot.title && !shot.layers?.length) {
 			throw new Error("Custom shots require a title or layers");
 		}
 		if (shot.values && shot.graphic !== "bars") {

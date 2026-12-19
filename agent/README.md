@@ -50,6 +50,14 @@ Run `npx --offline sardine render examples/percentages.json --local --output com
 
 Use a 9:16 shot with two to five entries. Each entry supplies a label, an integer percentage between 0 and 100 and a start time in seconds. Start at zero. Allow at least one second per entry and for the optional end card. Provide the source and distinguish estimates from observations. Chart headings allow two lines. Counter headings allow three. Use layers for extra artwork. The renderer uses [Plus Jakarta Sans](https://www.npmjs.com/package/@fontsource/plus-jakarta-sans) from the package lock. Keep its license with distributed copies.
 
+## Show a ranking in a vertical video
+
+Run `npx --offline sardine render examples/ranking.json --local --output ranking.mp4` or send the [example](../examples/ranking.json) to `sardine_create`. Choose `ranking.layout` as `list` for numbered rows or `podium` for a race finish. Use a single 9:16 shot. Supply a source. The renderer preserves the order you provide.
+
+- Enter three to eight results in reveal order. The last entry wins. Each `at` is a time in seconds from the start of the shot. Leave at least half a second per entry and for the optional end card.
+- Keep labels short. A podium label such as `Red + Blue` splits at the plus sign. Preview long names before export.
+- The list replaces the results with an end card. An optional `endCard.footer` replaces the brand on that card. The podium keeps the results visible. It shows `endCard.detail` before the final action, then a single heading and the action below the ranking.
+
 ## Use your own Cloudflare account
 
 Use one trusted operator for each installation. The same bearer can access every movie and spend on every job. Keep the bucket private. Choose a unique `cloudflare.agentWorker` in [sardine.config.json](../sardine.config.json). The [Container service](https://developers.cloudflare.com/containers/platform/pricing/) needs Workers Paid. Use a Docker daemon and a signed-in Cloudflare CLI profile.

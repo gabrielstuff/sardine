@@ -1,4 +1,5 @@
 import { createCanvas } from "./canvas.mjs";
+import { drawRanking } from "./ranking.mjs";
 import { drawPercentages } from "./percentages.mjs";
 import { films, paint, frames as sourceFrames } from "../../lab/films.mjs";
 import { ease, rect, circle, path, gradient } from "../../lab/domain/drawing.mjs";
@@ -106,10 +107,14 @@ export function drawFrame(canvas, source, index, count, fps) {
 		phase = index / Math.max(1, count - 1);
 	ctx.save();
 	rect(ctx, 0, 0, w, h, shot.background);
-	if (shot.percentages) {
+	if (shot.percentages || shot.ranking) {
 		ctx.save();
 		ctx.scale(w / 720, h / 1280);
-		drawPercentages(ctx, shot.percentages, time, shot.seconds);
+		if (shot.ranking) {
+			drawRanking(ctx, shot.ranking, time);
+		} else {
+			drawPercentages(ctx, shot.percentages, time, shot.seconds);
+		}
 		ctx.restore();
 	} else if (shot.scene) {
 		const film = catalog.get(shot.scene);

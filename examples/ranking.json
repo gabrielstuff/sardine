@@ -1,0 +1,55 @@
+{
+	"title": "Relay results",
+	"width": 1080,
+	"height": 1920,
+	"fps": 30,
+	"shots": [
+		{
+			"id": "relay",
+			"seconds": 10,
+			"ranking": {
+				"layout": "podium",
+				"brand": "Sardine",
+				"heading": ["Relay race"],
+				"context": "Who won the final?",
+				"source": "Fictional results for this example",
+				"entries": [
+					{
+						"at": 0,
+						"label": "Tern"
+					},
+					{
+						"at": 1,
+						"label": "Swift"
+					},
+					{
+						"at": 2,
+						"label": "Kite"
+					},
+					{
+						"at": 3,
+						"label": "Robin"
+					},
+					{
+						"at": 4,
+						"label": "Falcon"
+					},
+					{
+						"at": 5,
+						"label": "Osprey"
+					},
+					{
+						"at": 6,
+						"label": "Kestrel"
+					}
+				],
+				"endCard": {
+					"at": 8,
+					"heading": ["See the finish"],
+					"detail": "Mixed relay",
+					"action": "Play the replay"
+				}
+			}
+		}
+	]
+}

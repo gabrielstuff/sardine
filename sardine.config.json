@@ -51,7 +51,7 @@
 		"agentWorker": "sardine-agents"
 	},
 	"agent": {
-		"revision": "studio-4.1",
+		"revision": "studio-5",
 		"maxShots": 48,
 		"maxSeconds": 180,
 		"maxPixels": 2073600,
