@@ -1,0 +1,262 @@
+[
+	{
+		"run": "final",
+		"film": "metro",
+		"tier": "standard-2",
+		"cpu": 37.599999999999994,
+		"gibSeconds": 226.008,
+		"gbSeconds": 452.016,
+		"egressBytes": 9792568,
+		"usd": 0.0013486611199999999
+	},
+	{
+		"run": "final",
+		"film": "type",
+		"tier": "standard-2",
+		"cpu": 13.65,
+		"gibSeconds": 82.25999999999999,
+		"gbSeconds": 164.52,
+		"egressBytes": 1171786,
+		"usd": 0.0004901664
+	},
+	{
+		"run": "final",
+		"film": "reef",
+		"tier": "standard-4",
+		"cpu": 20.599999999999998,
+		"gibSeconds": 98.4,
+		"gbSeconds": 164,
+		"egressBytes": 2803929,
+		"usd": 0.00066948
+	},
+	{
+		"run": "final",
+		"film": "engine",
+		"tier": "standard-2",
+		"cpu": 14.58,
+		"gibSeconds": 88.03800000000001,
+		"gbSeconds": 176.076,
+		"egressBytes": 1675541,
+		"usd": 0.0005240203200000001
+	},
+	{
+		"run": "pilot",
+		"film": "sound",
+		"tier": "standard-2",
+		"cpu": 13.379999999999999,
+		"gibSeconds": 80.886,
+		"gbSeconds": 161.772,
+		"egressBytes": 1488318,
+		"usd": 0.00048113904
+	},
+	{
+		"run": "pilot",
+		"film": "metro",
+		"tier": "standard-4",
+		"cpu": 35.76,
+		"gibSeconds": 221.844,
+		"gbSeconds": 369.74,
+		"egressBytes": 9793186,
+		"usd": 0.0012956918000000001
+	},
+	{
+		"run": "pilot",
+		"film": "reef",
+		"tier": "standard-4",
+		"cpu": 21.95,
+		"gibSeconds": 103.88400000000001,
+		"gbSeconds": 173.14,
+		"egressBytes": 2803324,
+		"usd": 0.0007108298000000002
+	},
+	{
+		"run": "final",
+		"film": "engine",
+		"tier": "standard-4",
+		"cpu": 15.46,
+		"gibSeconds": 68.49600000000001,
+		"gbSeconds": 114.16,
+		"egressBytes": 1675540,
+		"usd": 0.0004884312000000001
+	},
+	{
+		"run": "final",
+		"film": "sound",
+		"tier": "standard-2",
+		"cpu": 13.29,
+		"gibSeconds": 80.226,
+		"gbSeconds": 160.452,
+		"egressBytes": 1489097,
+		"usd": 0.00047759664000000004
+	},
+	{
+		"run": "pilot",
+		"film": "data",
+		"tier": "standard-2",
+		"cpu": 11.56,
+		"gibSeconds": 69.9,
+		"gbSeconds": 139.8,
+		"egressBytes": 760580,
+		"usd": 0.0004157360000000001
+	},
+	{
+		"run": "pilot",
+		"film": "reef",
+		"tier": "standard-2",
+		"cpu": 20.28,
+		"gibSeconds": 121.74000000000001,
+		"gbSeconds": 243.48,
+		"egressBytes": 2803379,
+		"usd": 0.0007269936000000001
+	},
+	{
+		"run": "pilot",
+		"film": "type",
+		"tier": "standard-2",
+		"cpu": 12.790000000000001,
+		"gibSeconds": 77.25,
+		"gbSeconds": 154.5,
+		"egressBytes": 1171830,
+		"usd": 0.0004597400000000001
+	},
+	{
+		"run": "final",
+		"film": "type",
+		"tier": "standard-4",
+		"cpu": 14.81,
+		"gibSeconds": 63.815999999999995,
+		"gbSeconds": 106.35999999999999,
+		"egressBytes": 1172040,
+		"usd": 0.00046318520000000003
+	},
+	{
+		"run": "final",
+		"film": "sound",
+		"tier": "standard-4",
+		"cpu": 15.31,
+		"gibSeconds": 65.80799999999999,
+		"gbSeconds": 109.68,
+		"egressBytes": 1488526,
+		"usd": 0.00047839759999999997
+	},
+	{
+		"run": "pilot",
+		"film": "data",
+		"tier": "standard-4",
+		"cpu": 12.950000000000001,
+		"gibSeconds": 54.828,
+		"gbSeconds": 91.38,
+		"egressBytes": 760579,
+		"usd": 0.00040246660000000013
+	},
+	{
+		"run": "pilot",
+		"film": "engine",
+		"tier": "standard-2",
+		"cpu": 13.45,
+		"gibSeconds": 80.934,
+		"gbSeconds": 161.868,
+		"egressBytes": 1675538,
+		"usd": 0.00048266576
+	},
+	{
+		"run": "pilot",
+		"film": "engine",
+		"tier": "standard-4",
+		"cpu": 13.96,
+		"gibSeconds": 60.52799999999999,
+		"gbSeconds": 100.87999999999998,
+		"egressBytes": 1675615,
+		"usd": 0.0004375816
+	},
+	{
+		"run": "retry",
+		"film": "data",
+		"tier": "standard-2",
+		"cpu": 12.21,
+		"gibSeconds": 73.47,
+		"gbSeconds": 146.94,
+		"egressBytes": 761878,
+		"usd": 0.00043816080000000005
+	},
+	{
+		"run": "final",
+		"film": "data",
+		"tier": "standard-2",
+		"cpu": 12.49,
+		"gibSeconds": 74.76,
+		"gbSeconds": 149.52,
+		"egressBytes": 760460,
+		"usd": 0.00044716640000000006
+	},
+	{
+		"run": "retry",
+		"film": "data",
+		"tier": "standard-2",
+		"cpu": 11.829999999999998,
+		"gibSeconds": 71.202,
+		"gbSeconds": 142.404,
+		"egressBytes": 760505,
+		"usd": 0.00042457327999999994
+	},
+	{
+		"run": "pilot",
+		"film": "sound",
+		"tier": "standard-4",
+		"cpu": 15.549999999999999,
+		"gibSeconds": 63.744,
+		"gbSeconds": 106.24,
+		"egressBytes": 1488590,
+		"usd": 0.00047779680000000006
+	},
+	{
+		"run": "final",
+		"film": "data",
+		"tier": "standard-4",
+		"cpu": 13.95,
+		"gibSeconds": 63.168000000000006,
+		"gbSeconds": 105.28,
+		"egressBytes": 760372,
+		"usd": 0.00044428960000000004
+	},
+	{
+		"run": "pilot",
+		"film": "metro",
+		"tier": "standard-2",
+		"cpu": 33.63,
+		"gibSeconds": 202.686,
+		"gbSeconds": 405.372,
+		"egressBytes": 9792709,
+		"usd": 0.0012076910400000002
+	},
+	{
+		"run": "pilot",
+		"film": "type",
+		"tier": "standard-4",
+		"cpu": 14.21,
+		"gibSeconds": 58.464,
+		"gbSeconds": 97.44,
+		"egressBytes": 1171710,
+		"usd": 0.0004371808
+	},
+	{
+		"run": "final",
+		"film": "metro",
+		"tier": "standard-4",
+		"cpu": 38.400000000000006,
+		"gibSeconds": 245.82,
+		"gbSeconds": 409.7,
+		"egressBytes": 9792634,
+		"usd": 0.0014112290000000002
+	},
+	{
+		"run": "final",
+		"film": "reef",
+		"tier": "standard-2",
+		"cpu": 20.68,
+		"gibSeconds": 123.882,
+		"gbSeconds": 247.764,
+		"egressBytes": 2803570,
+		"usd": 0.00074064848
+	}
+]

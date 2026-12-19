@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { chromium } from "playwright-core";
+import { films, frames, fps } from "./films.mjs";
+const supplied = process.argv[2];
+const target = supplied ? "out/hosted" : "out/browser";
+await mkdir(target, { recursive: true });
+const server = createServer((req, res) => {
+	const script = req.url === "/app.js";
+	if (!script && req.url !== "/") {
+		res.writeHead(404);
+		res.end();
+		return;
+	}
+	res.setHeader("Content-Type", script ? "application/javascript" : "text/html");
+	readFile("out/sardine-lab/" + (script ? "app.js" : "index.html")).then(
+		(bytes) => res.end(bytes),
+		() => res.writeHead(500).end(),
+	);
+});
+if (!supplied) {
+	await new Promise((resolve) => {
+		server.listen(0, "127.0.0.1", resolve);
+	});
+}
+const url = supplied || "http://127.0.0.1:" + server.address().port;
+const browser = await chromium.launch({
+	channel: process.env.CHROME_CHANNEL || "chrome",
+	headless: true,
+});
+try {
+	const page = await browser.newPage({
+		viewport: { width: 1280, height: 910 },
+		acceptDownloads: true,
+	});
+	const errors = [],
+		network = [];
+	page.on("pageerror", (error) => errors.push(String(error)));
+	page.on("request", (r) => {
+		if (r.url().startsWith("http")) {
+			network.push([r.method(), r.url()]);
+		}
+	});
+	const response = await page.goto(url);
+	assert.equal(response.status(), 200);
+	await page.waitForSelector("li button");
+	await page.getByLabel("Play preview").click();
+	await page.waitForFunction(() => Number(document.querySelector("input").value) > 3);
+	await page.getByLabel("Pause preview").click();
+	await page.screenshot({ path: target + "/lab.png", fullPage: true });
+	const reports = [];
+	for (const film of films) {
+		await page.locator('[data-id="' + film.id + '"]').click();
+		const requests = network.length;
+		await page.locator("#render").click();
+		await page.waitForFunction(() => !document.querySelector("#render").disabled, null, {
+			timeout: 150_000,
+		});
+		assert.equal(
+			await page.locator("#files a").count(),
+			2,
+			await page.locator("#status").innerText(),
+		);
+		await page.waitForFunction(() => document.querySelector("video").readyState >= 2);
+		assert.equal(network.length, requests, "Unexpected network call during render");
+		for (const [index, suffix] of ["mp4", "json"].entries()) {
+			const promise = page.waitForEvent("download");
+			await page.locator("#files a").nth(index).click();
+			const download = await promise;
+			await download.saveAs(target + "/" + film.id + "." + suffix);
+		}
+		const report = JSON.parse(await readFile(target + "/" + film.id + ".json"));
+		assert.equal(report.film, film.id);
+		assert.equal(report.frames, frames);
+		assert.equal(report.fps, fps);
+		assert.equal(report.bytes, (await readFile(target + "/" + film.id + ".mp4")).byteLength);
+		assert.equal(report.cloudRenderUsd, 0);
+		reports.push(report);
+		process.stdout.write(JSON.stringify(report) + "\n");
+	}
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.locator('[data-id="reef"]').click();
+	await page.screenshot({ path: target + "/mobile.png", fullPage: true, animations: "disabled" });
+	assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
+	assert.deepEqual(errors, []);
+	await writeFile(
+		target + "/results.json",
+		JSON.stringify({ browser: browser.version(), reports, network }, null, 2) + "\n",
+	);
+} finally {
+	await browser.close();
+	server.close();
+}

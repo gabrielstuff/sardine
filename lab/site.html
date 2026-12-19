@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Sardine · Render lab</title>
+		<link rel="icon" href="data:," />
+		<style>
+			* {
+				box-sizing: border-box;
+			}
+			:root {
+				--ink: #071e32;
+				--teal: #086f67;
+				--mint: #b5eddb;
+				--line: #d6d5ca;
+				--paper: #fbf8ef;
+				--orange: #ff693c;
+				font-family: "Avenir Next", "Trebuchet MS", sans-serif;
+				color: var(--ink);
+				background: var(--paper);
+			}
+			body,
+			h1,
+			p,
+			figure,
+			ol {
+				margin: 0;
+			}
+			main,
+			header,
+			footer {
+				width: min(980px, 92%);
+				margin: auto;
+			}
+			header,
+			footer,
+			.row,
+			button,
+			.brand,
+			li button {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+			}
+			header {
+				height: 74px;
+				border-bottom: 1px solid;
+			}
+			.brand {
+				font:
+					bold 31px/1 Georgia,
+					serif;
+				letter-spacing: -1.6px;
+				gap: 12px;
+			}
+			a {
+				color: inherit;
+				text-underline-offset: 4px;
+			}
+			main {
+				display: grid;
+				grid-template-columns: min(38vw, 38vh, 370px) minmax(0, 1fr);
+				gap: clamp(35px, 6vw, 80px);
+				padding: 30px 0;
+			}
+			canvas,
+			video {
+				width: 100%;
+				display: block;
+				aspect-ratio: 9/16;
+				background: var(--ink);
+				border-radius: 8px;
+			}
+			[hidden] {
+				display: none;
+			}
+			figure {
+				min-width: 0;
+			}
+			aside,
+			output,
+			.index,
+			.number,
+			.time,
+			small,
+			footer,
+			header a {
+				font:
+					12px Menlo,
+					monospace;
+			}
+			aside {
+				display: flex;
+				align-items: center;
+				gap: 14px;
+				margin-top: 12px;
+			}
+			input {
+				flex: 1;
+				min-width: 40px;
+				accent-color: var(--teal);
+			}
+			button,
+			select {
+				cursor: pointer;
+				font: inherit;
+				color: inherit;
+				background: none;
+				border: none;
+				padding: 0;
+			}
+			:focus-visible {
+				outline: 2px solid var(--teal);
+				outline-offset: 3px;
+			}
+			#play {
+				background: var(--ink);
+				color: var(--paper);
+				width: 38px;
+				height: 38px;
+				justify-content: center;
+				border-radius: 50%;
+			}
+			.index {
+				color: var(--teal);
+				letter-spacing: 0.1em;
+				margin: 4px 0 12px;
+			}
+			h1 {
+				font:
+					normal clamp(35px, 4.7vw, 57px)/1.08 Georgia,
+					serif;
+				letter-spacing: -0.05em;
+			}
+			i {
+				color: var(--teal);
+			}
+			ol {
+				padding: 0;
+				list-style: none;
+				border-top: 1px solid var(--ink);
+				margin: 24px 0;
+			}
+			li button {
+				width: 100%;
+				gap: 16px;
+				border-bottom: 1px solid var(--line);
+				padding: 9px 10px;
+				text-align: left;
+				transition: background 0.18s ease;
+			}
+			li button:hover {
+				background: #ece8dd;
+			}
+			li button[aria-pressed="true"] {
+				background: #e2f2e7;
+				box-shadow: inset 4px 0 var(--teal);
+			}
+			.number {
+				color: var(--teal);
+			}
+			strong {
+				flex: 1;
+				font-size: 17px;
+			}
+			small {
+				display: block;
+				color: #41605b;
+				font-size: 12px;
+				margin-top: 2px;
+			}
+			.time {
+				color: var(--teal);
+				text-align: right;
+			}
+			select {
+				border-bottom: 1px solid var(--ink);
+				font-weight: 600;
+				min-height: 42px;
+			}
+			#render {
+				background: var(--ink);
+				color: var(--paper);
+				font-weight: bold;
+				border-radius: 6px;
+				gap: 20px;
+				padding: 14px 20px;
+			}
+			#render:hover {
+				background: var(--teal);
+			}
+			button:disabled,
+			select:disabled {
+				opacity: 0.55;
+				cursor: wait;
+			}
+			#render span {
+				color: var(--mint);
+			}
+			progress {
+				width: 100%;
+				display: block;
+				height: 8px;
+				accent-color: var(--teal);
+				margin: 22px 0 10px;
+			}
+			#status {
+				font-size: 14px;
+			}
+			#files {
+				margin-top: 12px;
+				font-weight: bold;
+				display: flex;
+				gap: 18px;
+			}
+			footer {
+				padding: 18px 0;
+				border-top: 1px solid var(--line);
+				gap: 12px;
+				line-height: 1.55;
+			}
+			@media (max-width: 740px) {
+				footer {
+					flex-wrap: wrap;
+				}
+				header {
+					height: 60px;
+				}
+				.brand {
+					font-size: 26px;
+				}
+				main {
+					display: block;
+					padding: 18px 0;
+				}
+				figure {
+					max-width: 320px;
+					margin: auto;
+				}
+				canvas,
+				video {
+					width: min(53vw, 25vh);
+					margin: auto;
+				}
+				.index {
+					display: none;
+				}
+				h1 {
+					margin-top: 18px;
+					text-align: center;
+					font-size: 34px;
+				}
+				ol {
+					margin: 14px 0;
+				}
+				li button {
+					gap: 12px;
+					padding: 8px 10px;
+				}
+				strong {
+					font-size: 16px;
+				}
+				select {
+					font-size: 14px;
+				}
+				#render {
+					padding: 12px 14px;
+					gap: 8px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<div class="brand">
+				<svg aria-hidden="true" width="46" height="29" viewBox="0 0 46 29">
+					<path fill="#ff693c" d="M1 4L12 12 23 5 35 5 45 14 35 23 23 23 12 16 1 25 4 14Z" />
+					<path fill="#081c31" d="M23 5 25 0 32 5M33 10h4v4h-4zM15 14h12l-6 4z" /></svg
+				>Sardine
+			</div>
+			<a href="https://github.com/gabrielstuff/sardine">Source on GitHub ↗</a>
+		</header>
+		<main>
+			<figure>
+				<canvas width="540" height="960" aria-label="Silent animation preview"></canvas>
+				<video hidden controls playsinline aria-label="Finished film with sound"></video>
+				<aside>
+					<button id="play" aria-label="Play preview">▶</button
+					><input
+						id="seek"
+						type="range"
+						min="0"
+						max="359"
+						value="0"
+						aria-label="Preview frame"
+					/><output></output>
+				</aside>
+			</figure>
+			<section>
+				<p class="index">RENDER LAB &nbsp; / &nbsp; 12 SECONDS &nbsp; / &nbsp; 30 FPS</p>
+				<h1>Six films. <i>One browser.</i></h1>
+				<ol aria-label="Select a film"></ol>
+				<div class="row">
+					<select aria-label="Output resolution">
+						<option value="1080">1080 × 1920</option>
+						<option value="720">720 × 1280</option>
+					</select>
+					<button id="render">Render MP4 <span>→</span></button>
+				</div>
+				<progress value="0" max="360" aria-label="Encoded frames"></progress>
+				<p role="status" id="status">Preview is silent. Render to hear the soundtrack.</p>
+				<div id="files"></div>
+			</section>
+		</main>
+		<footer>
+			<span>Your device renders every frame. No media uploads.</span>
+			<a href="https://github.com/gabrielstuff/sardine/blob/main/docs/benchmarks.md"
+				>Compare server costs ↗</a
+			>
+			<span>Cloudflare render compute &nbsp; $0</span>
+		</footer>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

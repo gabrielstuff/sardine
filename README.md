@@ -1,6 +1,27 @@
 # Sardine
 
-Make many cuts of one film on Cloudflare. Import a clip once, put it in different timelines, and download each version as a seekable MP4. Changing a title runs one encoder. Changing the order runs none.
+Render a Short in your browser or run a video factory on Cloudflare. [Try the live JavaScript lab](https://sardine-lab.echo-null.workers.dev) and [compare the measured costs](docs/benchmarks.md).
+
+![Six portrait videos built with Sardine](docs/samples.png)
+
+## Render your first Short
+
+Choose a scene in the live lab. Select **Render MP4**, then save the film or its JSON report. Your browser creates the pictures and music. It needs H.264 and AAC support. Try current desktop Chrome. The static page never receives your rendered video.
+
+To run the same scenes from a script, install Node 26 and FFmpeg with libx264 and ffprobe. Use the commands below. Each film lasts 12 seconds and has 360 pictures at 1080 × 1920.
+
+```sh
+npm ci
+npm run lab:server -- metro
+npm run lab:server
+npm run lab:verify -- out/native
+```
+
+Look in `out/native` for MP4s and CPU measurements. Edit [films.mjs](lab/films.mjs) to change a scene. [The lab guide](lab/README.md) explains browser export, the private Container benchmark and cost collection. Only the original editing study below needs Python on your machine.
+
+## Reuse encoded shots
+
+Import a clip once, put it in different timelines, and download each version as a seekable MP4. Changing a title runs one encoder. Changing the order runs none.
 
 The Cloudflare server is a working prototype for one trusted operator. It makes 1280 × 720 H.264 MP4 files, with optional stereo AAC. It includes a small animated title template and accepts MP4 footage. See the [measurements and design](docs/design.md) for what this saves and where it stops helping.
 

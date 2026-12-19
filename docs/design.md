@@ -1,5 +1,7 @@
 # What makes a video factory fast?
 
+This study covers the landscape editor. See the [portrait benchmarks](benchmarks.md) for measured Cloudflare Container use and browser exports.
+
 A factory usually makes a family of movies. Take 100 product launches, each with a common intro, seven common demonstrations and a personal end card. The 900 shot placements contain 108 distinct shots. With independent shots, the encoder can skip 792 placements. If every shot is personal, that saving disappears. Measure both cases.
 
 ## Local results

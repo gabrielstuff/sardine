@@ -1,5 +1,7 @@
 # Ten Shorts. Two giants.
 
+This study covers the earlier caption editor and its cost model. The [six new films](benchmarks.md) use JavaScript and include measured Cloudflare usage.
+
 Eight of the ten examples last less than a minute. Their median across all ten is 40.881 seconds. The two longest run for 211.902 seconds of the 496.190-second total, or 42.7%. These are playback durations. They tell us nothing about audience retention or CPU use.
 
 [The example](../examples/shorts/cut.json) turns those numbers into an original 18-second film. Ten animated fish become a ranking, then a percentage. All drawings and sound are generated locally. No YouTube picture, audio or caption enters the file.
