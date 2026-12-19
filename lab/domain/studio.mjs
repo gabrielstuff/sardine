@@ -1,3 +1,4 @@
+import { coastPalette } from "./coast.mjs";
 import settings from "../../sardine.config.json" with { type: "json" };
 export const studio = settings.studio;
 export const { framesPerSecond: fps, audioSampleRate: sampleRate } = settings.media;
@@ -26,7 +27,7 @@ export function pixelGrid(width, height) {
 	return { width: width / scale, height: height / scale, scale };
 }
 const themes = {
-	sea: ["#0b394a", "#f9efe0", "#ffbc78"],
+	sea: coastPalette,
 	mountain: ["#1a3b3d", "#fff1d2", "#ef914c"],
 	city: ["#202744", "#f6efdb", "#ed7966"],
 	type: ["#151c31", "#fff1cd", "#fd6038"],
@@ -158,7 +159,7 @@ export function draftFilm({
 		const phrases = {
 			sea: french
 				? ["La mer se retire", "La lumière reste", "Puis la nuit tombe"]
-				: ["The tide pulls back", "The light lingers", "Night falls"],
+				: ["The tide pulls back", "The light lingers", "Under the stars"],
 			mountain: french
 				? ["La route grimpe", "Un dernier virage", "Et tout s’ouvre"]
 				: ["The road climbs", "One last turn", "The view opens up"],

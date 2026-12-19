@@ -14,10 +14,18 @@ export async function checkStudio(page, target, allSizes) {
 	const field = (id) => page.locator("#" + id);
 	await page.waitForFunction(() => document.querySelector("#film-info")?.textContent);
 	assert.equal(await field("make").isEnabled(), true);
+	await page.screenshot({
+		path: target + "/studio-mobile.png",
+		fullPage: true,
+		animations: "disabled",
+	});
+	assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
 	await field("length").fill("24");
 	await field("make").click();
 	await field("cancel").click();
-	await page.waitForFunction(() => !document.querySelector("#make").disabled);
+	await page.waitForFunction(
+		() => !document.querySelector("#make").disabled && !document.querySelector("#cancel"),
+	);
 	assert.match(await field("state").innerText(), /cancelled/);
 	assert.equal(await page.locator("#links a").count(), 0);
 	await field("brief").fill("Un coucher de soleil sur la mer");
@@ -31,7 +39,7 @@ export async function checkStudio(page, target, allSizes) {
 		);
 	}
 	await field("size").selectOption("hd");
-	await page.locator("summary").click();
+	await page.getByRole("button", { name: "Reference", exact: true }).click();
 	await field("url").fill("https://www.instagram.com/reel/example/");
 	await field("read-url").click();
 	await field("social").waitFor();
@@ -58,7 +66,9 @@ export async function checkStudio(page, target, allSizes) {
 	await field("clear-reference").click();
 	await field("length").fill("2");
 	await field("shape").selectOption("1:1");
+	await page.getByRole("button", { name: "Story", exact: true }).click();
 	await field("brief").fill("Photos");
+	await page.getByRole("button", { name: "Photos", exact: true }).click();
 	await field("photos").setInputFiles([target + "/lab.png", target + "/mobile.png"]);
 	await page.getByLabel("Move left photo 2").click();
 	assert.equal(
@@ -67,11 +77,15 @@ export async function checkStudio(page, target, allSizes) {
 	);
 	assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
 	await field("make").click();
-	await page.waitForFunction(() => !document.querySelector("#make").disabled, null, {
-		timeout: 60_000,
-	});
+	await page.waitForFunction(
+		() => !document.querySelector("#make").disabled && !document.querySelector("#cancel"),
+		null,
+		{
+			timeout: 60_000,
+		},
+	);
 	assert.equal(await page.locator("#links a").count(), 2, await field("state").innerText());
-	await page.waitForFunction(() => document.querySelector("video").readyState >= 2);
+	await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
 	assert.deepEqual(
 		await page.locator("video").evaluate((v) => [v.videoWidth, v.videoHeight]),
 		[1080, 1080],
@@ -102,7 +116,9 @@ export async function checkStudio(page, target, allSizes) {
 	assert.equal(await page.locator(".thumb").count(), 2);
 	await field("sound").uncheck();
 	await field("make").click();
-	await page.waitForFunction(() => !document.querySelector("#make").disabled);
+	await page.waitForFunction(
+		() => !document.querySelector("#make").disabled && !document.querySelector("#cancel"),
+	);
 	assert.match(await field("state").innerText(), /silent$/);
 	assert.equal(await page.locator("#links a").count(), 2);
 	if (allSizes) {
@@ -115,11 +131,15 @@ export async function checkStudio(page, target, allSizes) {
 				await field("shape").selectOption(shape);
 				await field("size").selectOption(factor === 1 ? "hd" : "uhd");
 				await field("make").click();
-				await page.waitForFunction(() => !document.querySelector("#make").disabled, null, {
-					timeout: 60_000,
-				});
+				await page.waitForFunction(
+					() => !document.querySelector("#make").disabled && !document.querySelector("#cancel"),
+					null,
+					{
+						timeout: 60_000,
+					},
+				);
 				assert.equal(await page.locator("#links a").count(), 2, await field("state").innerText());
-				await page.waitForFunction(() => document.querySelector("video").readyState >= 2);
+				await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
 				const result = await page
 					.locator("video")
 					.evaluate((video) => [video.videoWidth, video.videoHeight]);

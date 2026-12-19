@@ -1,0 +1,238 @@
+import { computed, ref, shallowRef, onMounted, onUnmounted, watch } from "vue";
+import { draftFilm, fps, sampleRate } from "@lab/domain/studio.mjs";
+import { studioScore } from "@lab/domain/studio-score.mjs";
+import { createRenderer, exportMovie } from "@lab/browser/studio-render.mjs";
+
+export function thumbnail(renderer, frame) {
+	renderer.draw(frame);
+	const surface = document.createElement("canvas");
+	surface.width = 240;
+	surface.height = Math.round((surface.width * renderer.canvas.height) / renderer.canvas.width);
+	surface.getContext("2d").drawImage(renderer.canvas, 0, 0, surface.width, surface.height);
+	return surface.toDataURL("image/jpeg", 0.86);
+}
+
+export function useFilm(project, photos, backend) {
+	const canvas = ref(null),
+		player = ref(null);
+	const movie = shallowRef(null),
+		scenes = shallowRef([]),
+		score = shallowRef(null);
+	const frame = ref(0),
+		frames = ref(0),
+		playing = ref(false),
+		encoding = ref(false);
+	const result = ref(null),
+		status = ref(""),
+		error = ref("");
+	let preview, request, controller, audio, track;
+	const images = () => photos.value.map((item) => item.bitmap);
+	function pause() {
+		playing.value = false;
+		cancelAnimationFrame(request);
+		track?.stop();
+		track = null;
+	}
+	function draw(index) {
+		if (!preview) {
+			return;
+		}
+		frame.value = index;
+		preview.draw(index);
+		canvas.value.getContext("2d").drawImage(preview.canvas, 0, 0);
+	}
+	function edit() {
+		player.value?.pause();
+		if (result.value) {
+			URL.revokeObjectURL(result.value.url);
+			URL.revokeObjectURL(result.value.plan);
+			result.value = null;
+		}
+		status.value = "";
+	}
+	function seek(index) {
+		pause();
+		edit();
+		draw(Math.max(0, Math.min(frames.value - 1, index)));
+	}
+	const now = () => (track ? audio.currentTime : performance.now() / 1000);
+	function toggle() {
+		if (playing.value) {
+			return pause();
+		}
+		if (!preview || encoding.value) {
+			return;
+		}
+		if (frame.value === frames.value - 1) {
+			draw(0);
+		}
+		if (score.value && window.AudioContext) {
+			audio ??= new AudioContext();
+			void audio.resume();
+			const buffer = audio.createBuffer(1, score.value.length, sampleRate);
+			buffer.copyToChannel(score.value, 0);
+			track = audio.createBufferSource();
+			track.buffer = buffer;
+			track.loop = true;
+			track.connect(audio.destination);
+			track.start(0, frame.value / fps);
+		}
+		playing.value = true;
+
+		const start = now() - frame.value / fps;
+		function tick() {
+			const index = Math.max(0, Math.floor((now() - start) * fps)) % frames.value;
+			if (index !== frame.value) {
+				draw(index);
+			}
+			request = requestAnimationFrame(tick);
+		}
+		request = requestAnimationFrame(tick);
+	}
+	function rebuild() {
+		pause();
+		edit();
+		error.value = "";
+		preview?.close();
+		preview = null;
+		movie.value = null;
+		scenes.value = [];
+		frames.value = 0;
+		frame.value = 0;
+		try {
+			const film = draftFilm(project.value);
+			if (!project.value.sound) {
+				film.music = 0;
+			}
+			preview = createRenderer(film, images(), "cpu", true);
+			const { width, height } = preview.canvas;
+			Object.assign(canvas.value, { width, height });
+			canvas.value.style.imageRendering = preview.pixel ? "pixelated" : "auto";
+			frames.value = preview.frames;
+			scenes.value = film.shots.map(({ studio, seconds }) => {
+				const start = studio.startFrame;
+				const length = Math.round(seconds * fps);
+				const sample = start + Math.min(Math.floor(length / 2), Math.floor(fps * 0.55));
+				return { start, length, sample, title: studio.text, src: thumbnail(preview, sample) };
+			});
+			movie.value = film;
+			draw(0);
+		} catch (error_) {
+			error.value = error_.message;
+		}
+	}
+	// Captions do not change the soundtrack. Synthesise once per rhythm.
+	const rhythm = computed(() =>
+		movie.value?.music
+			? [movie.value.shots[0].studio.style, ...scenes.value.map((s) => s.length)].join()
+			: null,
+	);
+	watch(rhythm, (value) => {
+		score.value = value ? studioScore(movie.value, frames.value) : null;
+	});
+	function cancel() {
+		controller?.abort();
+	}
+	async function render() {
+		if (!movie.value || encoding.value) {
+			return;
+		}
+		pause();
+		edit();
+		const film = movie.value;
+		const options = project.value;
+		controller = new AbortController();
+		encoding.value = true;
+		status.value = "Checking your encoder…";
+		try {
+			const {
+				blob,
+				backend: engine,
+				report,
+			} = await exportMovie(
+				film,
+				images(),
+				backend.value,
+				(index) => {
+					draw(index);
+					status.value = "Rendering frame " + (index + 1) + " of " + frames.value;
+				},
+				controller.signal,
+			);
+			const plan = {
+				...options,
+				frames: report.frames,
+				backend: engine,
+				elapsedMs: report.elapsedMs,
+				recipe: film,
+			};
+			result.value = {
+				name: "sardine-" + film.width + "x" + film.height,
+				url: URL.createObjectURL(blob),
+				plan: URL.createObjectURL(projectFile(plan)),
+			};
+			frame.value = 0;
+			status.value =
+				engine +
+				" · " +
+				(report.elapsedMs / 1000).toFixed(2) +
+				" s · " +
+				(blob.size / 1e6).toFixed(2) +
+				" MB · H.264" +
+				(options.sound ? " + AAC" : " · silent");
+		} catch (error_) {
+			status.value = controller.signal.aborted
+				? "Export cancelled. You can continue editing."
+				: "Export failed. " + error_.message;
+		} finally {
+			encoding.value = false;
+			controller = null;
+		}
+	}
+	function stop() {
+		cancel();
+		pause();
+	}
+	let unwatch;
+	onMounted(async () => {
+		window.addEventListener("pagehide", stop);
+		await Promise.allSettled(
+			["Pixel", "Jakarta800", "Displaynormal"].map((name) => document.fonts.load("16px " + name)),
+		);
+		if (canvas.value) {
+			rebuild();
+			unwatch = watch([project, photos, backend], rebuild);
+		}
+	});
+	onUnmounted(() => {
+		window.removeEventListener("pagehide", stop);
+		unwatch?.();
+		stop();
+		edit();
+		preview?.close();
+		void audio?.close();
+	});
+	return {
+		canvas,
+		player,
+		movie,
+		scenes,
+		score,
+		frame,
+		frames,
+		playing,
+		encoding,
+		result,
+		status,
+		error,
+		pause,
+		seek,
+		toggle,
+		render,
+		cancel,
+	};
+}
+
+export function projectFile(plan) {
+	return new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" });
+}

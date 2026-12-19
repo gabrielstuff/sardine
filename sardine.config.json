@@ -16,6 +16,7 @@
 			"3:4": [1080, 1440]
 		},
 		"defaultAspect": "9:16",
+		"exampleAspect": "16:9",
 		"defaultSeconds": 12,
 		"maxPhotos": 16,
 		"maxBriefLength": 900,
@@ -107,7 +108,7 @@
 		"agentWorker": "sardine-agents"
 	},
 	"agent": {
-		"revision": "studio-10",
+		"revision": "studio-11",
 		"crf": { "default": 18, "rotary": 21 },
 		"maxShots": 48,
 		"maxSeconds": 180,

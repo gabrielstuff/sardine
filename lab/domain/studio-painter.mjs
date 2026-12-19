@@ -1,3 +1,4 @@
+import { coast, coastPalette } from "./coast.mjs";
 import { rect, circle, ease, seededRandom as random, tau } from "./drawing.mjs";
 import { makeRotaryPlate } from "./rotary-plate.mjs";
 const paper = "#fbf4df",
@@ -314,6 +315,27 @@ export function studioPainter(createCanvas) {
 					Math.round((h - plate.height * factor) / 2),
 					Math.round(plate.width * factor),
 					Math.round(plate.height * factor),
+				);
+			} else if (
+				page.topic === "sea" &&
+				page.style === "cinema" &&
+				page.palette.every((value, i) => value === coastPalette[i])
+			) {
+				coast(ctx, page, t, w, h);
+				ctx.shadowColor = "#4a172d55";
+				ctx.shadowOffsetY = unit * 0.005;
+				ctx.shadowBlur = unit * 0.024;
+				heading(
+					ctx,
+					page.text,
+					w * 0.5,
+					h * (0.226 + (1 - entry) * 0.022),
+					w * 0.86,
+					h * 0.3,
+					unit * (page.order ? 0.101 : 0.146),
+					"#fff5dc",
+					"Displaynormal",
+					true,
 				);
 			} else {
 				const [base, light, accent] = page.palette,

@@ -13,18 +13,20 @@ npm run lab:dev
 
 Open the printed local URL. Try a short sentence, a collage and a video you can read. Stop the development server and run `npm run studio:verify`. This builds the site without Docker or Cloudflare credentials. It checks that the default Cloudflare build contains only the static Studio files, compares those files with the ZIP build, tests both the lab and Studio, then plays an export at each configured size. The command uses Chrome through Playwright. Set `CHROME_CHANNEL` for another compatible installation.
 
+Studio is a Nuxt 5 alpha application with Nuxt UI. Run `npm ci` at the repository root. The local `file:studio` dependency keeps the Cloudflare CLI entry point at the root and installs the UI with the same lockfile. The root Vite+ build packages the static Nuxt client and the separate render lab. The browser only needs an encoder when exporting.
+
 ## Where to make changes
 
-| Change                                  | Entry point                                                                             |
-| --------------------------------------- | --------------------------------------------------------------------------------------- |
-| Formats, timing and limits              | [Shared settings](sardine.config.json)                                                  |
-| Brief interpretation and layout         | [Studio planner](lab/domain/studio.mjs) and [painter](lab/domain/studio-painter.mjs)    |
-| Reference cuts and colour estimates     | [Edit analysis](lab/domain/edit.mjs)                                                    |
-| Saved settings and original photo order | [Project reader](lab/domain/project.mjs)                                                |
-| Browser input and export                | [Studio controls](lab/browser/studio.mjs) and [MP4 encoder](lab/browser/encode-mp4.mjs) |
-| Public package                          | [Public file list](scripts/studio-site.mjs) and [packaging](scripts/package-studio.mjs) |
-| Additional demo scenes                  | [Scene guide](lab/README.md#add-or-remove-a-scene)                                      |
-| Agent rendering and MCP                 | [Agent guide](agent/README.md)                                                          |
+| Change                                  | Entry point                                                                                           |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Formats, timing and limits              | [Shared settings](sardine.config.json)                                                                |
+| Brief interpretation and layout         | [Studio planner](lab/domain/studio.mjs) and [painter](lab/domain/studio-painter.mjs)                  |
+| Reference cuts and colour estimates     | [Edit analysis](lab/domain/edit.mjs)                                                                  |
+| Saved settings and original photo order | [Project reader](lab/domain/project.mjs)                                                              |
+| Browser input and export                | [Studio controls](studio/app/components/FilmStudio.vue) and [MP4 encoder](lab/browser/encode-mp4.mjs) |
+| Public package                          | [Public file list](scripts/studio-site.mjs) and [packaging](scripts/package-studio.mjs)               |
+| Additional demo scenes                  | [Scene guide](lab/README.md#add-or-remove-a-scene)                                                    |
+| Agent rendering and MCP                 | [Agent guide](agent/README.md)                                                                        |
 
 Use the same domain functions for the UI and agent when both can use the feature. Keep browser APIs out of domain modules. When a renderer change affects cached server frames, update the corresponding revision in the shared settings. If a browser dependency changes, check its licence and include required notices in the package.
 

@@ -13,7 +13,7 @@ const target = supplied ? "out/hosted" : "out/browser";
 await mkdir(target, { recursive: true });
 async function localPackage() {
 	const entries = unzipSync(await readFile(siteDirectory + "/" + archiveName));
-	assert.deepEqual(Object.keys(entries).sort(), [...siteFiles].sort());
+	assert.deepEqual(Object.keys(entries).sort(), [...siteFiles(siteDirectory)].sort());
 	for (const [name, data] of Object.entries(entries)) {
 		assert.deepEqual(Buffer.from(data), await readFile(siteDirectory + "/" + name), name);
 	}
@@ -21,13 +21,19 @@ async function localPackage() {
 }
 const entries = supplied ? null : await localPackage();
 const server = createServer((req, res) => {
-	const script = req.url === "/app.js";
-	if (!script && req.url?.split("?")[0] !== "/") {
+	const route = req.url.split("?")[0].slice(1);
+	const name = route === "lab" ? "lab.html" : route || "index.html";
+	if (!Object.hasOwn(entries, name)) {
 		res.writeHead(404);
 		res.end();
 		return;
 	}
-	res.setHeader("Content-Type", script ? "application/javascript" : "text/html");
+	res.setHeader(
+		"Content-Type",
+		{ js: "application/javascript", css: "text/css", html: "text/html", woff2: "font/woff2" }[
+			name.split(".").pop()
+		] ?? "application/octet-stream",
+	);
 	for (const line of new TextDecoder()
 		.decode(entries._headers)
 		.split("\n\n")[0]
@@ -38,7 +44,7 @@ const server = createServer((req, res) => {
 			res.setHeader(line.slice(0, colon).trim(), line.slice(colon + 1).trim());
 		}
 	}
-	res.end(entries[script ? "app.js" : "index.html"]);
+	res.end(entries[name]);
 });
 if (!supplied) {
 	await new Promise((resolve) => {
@@ -65,7 +71,35 @@ try {
 	});
 	const response = await page.goto(url);
 	await page.locator("#make").waitFor();
-	assert.match(await page.locator("#make").innerText(), /example/);
+	assert.match(await page.locator("#make").innerText(), /Export MP4/);
+	await page.locator("#film-info").waitFor();
+	await page.screenshot({ path: target + "/studio.png", animations: "disabled" });
+	assert.deepEqual(
+		network.filter(([, resource]) => new URL(resource).origin !== new URL(url).origin),
+		[],
+		"Studio must load without external requests",
+	);
+	await page.locator("#make").click();
+	const savedVideo = page.locator("#links a").first();
+	await savedVideo.waitFor({ timeout: 60_000 });
+	await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+	const saving = page.waitForEvent("download");
+	await savedVideo.click();
+	const example = await saving;
+	await example.saveAs(target + "/example.mp4");
+	assert.ok((await readFile(target + "/example.mp4")).byteLength > 1000);
+	await page.locator("#back").click();
+	await page.getByLabel("Play preview").click();
+	await page.waitForFunction(() => Number(document.querySelector("#cursor").value) > 3);
+	await page.getByLabel("Pause preview").click();
+	await page.locator("#sequence button").nth(2).click();
+	assert.equal(await page.locator("#sequence button").nth(2).getAttribute("aria-current"), "true");
+	await page.getByLabel("Expand preview", { exact: true }).click();
+	await page.keyboard.press("Escape");
+	await page.locator(".presets button").last().click();
+	await page.locator("#backend").selectOption("cpu");
+	await page.locator("#cursor").fill("0");
+	assert.equal(await page.locator("#sequence button").first().getAttribute("aria-current"), "true");
 	await page.locator("#studio-link").click();
 	assert.equal(response.status(), 200);
 	await page.waitForSelector("li button");

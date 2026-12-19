@@ -1,19 +1,49 @@
-import { copyFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
+import { join, dirname } from "node:path";
 
 // Stage only public assets, even if the build folder contains extra files.
 export const siteDirectory = "out/sardine-lab";
-export const siteFiles = [
+export const labDevDirectory = "out/lab-dev";
+const required = [
 	"index.html",
-	"app.js",
+	"lab.html",
+	"lab.js",
 	"licenses.txt",
 	"mediabunny-license.txt",
 	"_headers",
 ];
 export const archiveName = "sardine-studio.zip";
 
+export function bundleFiles(directory) {
+	const entries = readdirSync(join(directory, "_nuxt"), { withFileTypes: true });
+	if (!entries.some((entry) => entry.name.endsWith(".js"))) {
+		throw Error("Missing Nuxt client");
+	}
+	return entries
+		.map((entry) => {
+			if (!entry.isFile() || !/^[\w-][\w.-]*\.(js|woff2|css)$/.test(entry.name)) {
+				throw Error("Unexpected client asset: " + entry.name);
+			}
+			return "_nuxt/" + entry.name;
+		})
+		.sort();
+}
+
+export function siteFiles(directory) {
+	const extras = readdirSync(directory, { withFileTypes: true }).filter((file) =>
+		file.name === "_nuxt"
+			? !file.isDirectory()
+			: !file.isFile() || ![...required, archiveName].includes(file.name),
+	);
+	if (extras.length) {
+		throw Error("Unexpected public files: " + extras.map((file) => file.name).join(", "));
+	}
+	return [...required, ...bundleFiles(directory)];
+}
+
 export function stageStudio(destination) {
-	for (const filename of [...siteFiles, archiveName]) {
+	for (const filename of [...siteFiles(siteDirectory), archiveName]) {
+		mkdirSync(dirname(join(destination, filename)), { recursive: true });
 		copyFileSync(join(siteDirectory, filename), join(destination, filename));
 	}
 }

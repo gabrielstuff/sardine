@@ -8,23 +8,7 @@ import {
 	Output,
 	Quality,
 } from "mediabunny";
-import { paint, score, frames, fps, sampleRate } from "../films.mjs";
-import { keyframeSeconds } from "../domain/render-settings.mjs";
-export async function encodeMp4(film, { width, height }, onProgress) {
-	const canvas = document.createElement("canvas");
-	canvas.width = width;
-	canvas.height = height;
-	return encodeFrames(
-		{
-			canvas,
-			frames,
-			filmId: film.id,
-			draw: (index) => paint(canvas, film, index),
-			audio: score(film),
-		},
-		onProgress,
-	);
-}
+import { fps, sampleRate, keyframeSeconds } from "../domain/render-settings.mjs";
 export async function encodeFrames(
 	{ canvas, frames, filmId, draw, audio: data },
 	onProgress,

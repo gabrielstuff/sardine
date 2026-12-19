@@ -3,7 +3,6 @@ import { gradeCPU } from "../domain/pixel.mjs";
 import { studioScore } from "../domain/studio-score.mjs";
 import { studioPainter } from "../domain/studio-painter.mjs";
 import { openPixelShader } from "./pixel-shader.mjs";
-import { encodeFrames } from "./encode-mp4.mjs";
 
 function canvas(w, h) {
 	const result = document.createElement("canvas");
@@ -16,7 +15,7 @@ export function createRenderer(movie, images, backend = "auto", preview = false)
 	const { width, height, fps } = movie;
 	const pixel = movie.shots[0].studio.style === "pixel";
 	const grid = pixelGrid(width, height);
-	const ratio = preview ? Math.min(1, 768 / Math.max(width, height)) : 1;
+	const ratio = preview ? Math.min(1, 1280 / Math.max(width, height)) : 1;
 	const source = pixel
 		? canvas(grid.width, grid.height)
 		: canvas(Math.round(width * ratio), Math.round(height * ratio));
@@ -78,6 +77,7 @@ export function createRenderer(movie, images, backend = "auto", preview = false)
 export async function exportMovie(movie, images, backend, onProgress, signal) {
 	const renderer = createRenderer(movie, images, backend);
 	try {
+		const { encodeFrames } = await import("./encode-mp4.mjs");
 		const result = await encodeFrames(
 			{
 				...renderer,

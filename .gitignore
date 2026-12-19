@@ -16,3 +16,6 @@ __pycache__/
 .ruff_cache/
 
 .sardine/
+.nuxt/
+.output/
+studio/dist

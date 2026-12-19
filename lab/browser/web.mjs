@@ -1,18 +1,25 @@
-import { startStudio } from "./studio.mjs";
-import { encodeMp4 } from "./encode-mp4.mjs";
-import { films, paint, frames, fps } from "../films.mjs";
+import { encodeFrames } from "./encode-mp4.mjs";
+import { films, paint, score, frames, fps } from "../films.mjs";
 import { previewResolution, resolutions, seconds } from "../domain/render-settings.mjs";
 
-const $ = (s) => document.querySelector(s);
-const query = new URLSearchParams(location.search);
-if (
-	query.has("studio") ||
-	(!query.has("lab") && !films.some((f) => "#" + f.id === location.hash))
-) {
-	await startStudio();
-} else {
-	startLab();
+async function encodeMp4(film, { width, height }, onProgress) {
+	const canvas = document.createElement("canvas");
+	canvas.width = width;
+	canvas.height = height;
+	return encodeFrames(
+		{
+			canvas,
+			frames,
+			filmId: film.id,
+			draw: (index) => paint(canvas, film, index),
+			audio: score(film),
+		},
+		onProgress,
+	);
 }
+
+const $ = (s) => document.querySelector(s);
+startLab();
 function startLab() {
 	document.title = "Sardine · Render lab";
 	const preview = $("canvas"),

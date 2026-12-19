@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>Sardine · Make a film</title>
+		<title>Sardine · Render lab</title>
 		<meta name="referrer" content="no-referrer" />
 		<link rel="icon" href="data:," />
 		<style>
@@ -11,13 +11,14 @@
 				box-sizing: border-box;
 			}
 			:root {
-				--ink: #071e32;
-				--teal: #086f67;
-				--mint: #b5eddb;
-				--line: #d6d5ca;
-				--paper: #fbf8ef;
-				--orange: #ff693c;
-				font-family: "Avenir Next", "Trebuchet MS", sans-serif;
+				--ink: #f3f3f5;
+				--teal: #ff8051;
+				--mint: #ffd3bf;
+				--line: #333338;
+				--paper: #171719;
+				--orange: #ff8051;
+				color-scheme: dark;
+				font-family: system-ui, sans-serif;
 				color: var(--ink);
 				background: var(--paper);
 			}
@@ -50,7 +51,7 @@
 			}
 			.brand {
 				font:
-					bold 31px/1 Georgia,
+					bold 23px/1 system-ui,
 					serif;
 				letter-spacing: -1.6px;
 				gap: 12px;
@@ -130,7 +131,7 @@
 			}
 			h1 {
 				font:
-					normal clamp(35px, 4.7vw, 57px)/1.08 Georgia,
+					600 clamp(31px, 4vw, 45px)/1.1 system-ui,
 					serif;
 				letter-spacing: -0.05em;
 			}
@@ -152,10 +153,10 @@
 				transition: background 0.18s ease;
 			}
 			li button:hover {
-				background: #ece8dd;
+				background: #25252a;
 			}
 			li button[aria-pressed="true"] {
-				background: #e2f2e7;
+				background: #352822;
 				box-shadow: inset 4px 0 var(--teal);
 			}
 			.number {
@@ -167,7 +168,7 @@
 			}
 			small {
 				display: block;
-				color: #41605b;
+				color: #aaaab2;
 				font-size: 12px;
 				margin-top: 2px;
 			}
@@ -181,7 +182,7 @@
 				min-height: 42px;
 			}
 			#render {
-				background: var(--ink);
+				background: var(--teal);
 				color: var(--paper);
 				font-weight: bold;
 				border-radius: 6px;
@@ -197,7 +198,7 @@
 				cursor: wait;
 			}
 			#render span {
-				color: var(--mint);
+				color: var(--paper);
 			}
 			progress {
 				width: 100%;
@@ -277,11 +278,11 @@
 		<header>
 			<div class="brand">
 				<svg aria-hidden="true" width="46" height="29" viewBox="0 0 46 29">
-					<path fill="#ff693c" d="M1 4L12 12 23 5 35 5 45 14 35 23 23 23 12 16 1 25 4 14Z" />
+					<path fill="#ff8051" d="M1 4L12 12 23 5 35 5 45 14 35 23 23 23 12 16 1 25 4 14Z" />
 					<path fill="#081c31" d="M23 5 25 0 32 5M33 10h4v4h-4zM15 14h12l-6 4z" /></svg
 				>Sardine
 			</div>
-			<a id="studio-link" href="?studio">Make your film ↗</a>
+			<a id="studio-link" href="./?studio">Make your film ↗</a>
 		</header>
 		<main>
 			<figure>

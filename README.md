@@ -6,7 +6,7 @@ Deploy your own Studio on the Cloudflare Free plan. Videos render in the browser
 
 [Make your first video](https://sardine-lab.echo-null.workers.dev/) · [Download Studio for Cloudflare](https://sardine-lab.echo-null.workers.dev/sardine-studio.zip) · [Contribute](CONTRIBUTING.md)
 
-Sardine is an MIT-licensed toolkit for making short videos. Open Studio in desktop Chrome, press **Create example MP4** and play the result. Your device draws the frames and encodes the file. The hosted Studio needs no account.
+Sardine is an MIT-licensed toolkit for making short videos. Open Studio in desktop Chrome, press **Export MP4** and play the result. Your device draws the frames and encodes the file. The hosted Studio needs no account.
 
 | Goal                    | Start here                                                                  | Requirements                                                   |
 | ----------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -21,11 +21,11 @@ Sardine is an MIT-licensed toolkit for making short videos. Open Studio in deskt
 
 [Open Sardine Studio](https://sardine-lab.echo-null.workers.dev/?studio) in desktop Chrome. Try one of these starting points.
 
-- **Words** — Write “Un coucher de soleil sur la mer” or “Tokyo after dark”. One line or sentence per shot gives you more control. The local templates animate a coastline, a city, mountains, a rotary engine or your words. They do not generate camera footage.
-- **Photos** — Choose up to 16 JPEG, PNG, WebP or AVIF files. Move images with the arrows. Try six travel photos, six short lines, 12 seconds and **Photo collage**. Expect a moving full photo, two prints and a split view. The layout changes with the shape.
-- **Reference** — Select **Match a video link or file**. Paste a direct HTTPS video URL with cross-origin access or select a local clip. Studio estimates timing, palette, motion, transitions and pixel style. Add your own subject or images. For a social page, use your video file or copy the request for an agent that can view the post. Review the agent's edit plan before applying it.
+- **Story** — Write “Un coucher de soleil sur la mer” or “Tokyo after dark”. One line or sentence per shot gives you more control. The local templates animate a coastline, a city, mountains, a rotary engine or your words. They do not generate camera footage.
+- **Photos** — Open the **Photos** tab. Choose up to 16 JPEG, PNG, WebP or AVIF files. Move images with the arrows. Try six travel photos, six short lines, 12 seconds and **Photo collage**. Expect a moving full photo, two prints and a split view. The layout changes with the shape.
+- **Reference** — Open the **Reference** tab. Paste a direct HTTPS video URL with cross-origin access or select a local clip. Studio estimates timing, palette, motion, transitions and pixel style. Add your own subject or images. For a social page, use your video file or copy the request for an agent that can view the post. Review the agent's edit plan before applying it.
 
-Click a scene number to preview it. Select **Shape**, **Size** and **Create MP4**. Save the MP4 before editing again. Large exports need more memory. Switch to a smaller size if the encoder fails. Turn off the soundtrack if your browser lacks AAC encoding.
+Click a scene thumbnail to preview it. Drag the time ruler to move through frames. Press Space to play or pause when the editor has focus. Choose **Aspect ratio**, **Resolution** and **Export MP4**. Click **Save MP4** to download the video. Large exports need more memory. Switch to a smaller size if the encoder fails. Turn off the soundtrack if your browser lacks AAC encoding.
 
 Use **Save project** to keep your work before rendering. **Open project** restores the JSON settings. For a collage, select the original files together when prompted. Sardine matches their names and restores their order. Give different photos unique filenames. Keep the originals and project together. JSON contains text, filenames and edit settings. The browser does not upload your files. Analysing a link contacts its host.
 
@@ -39,7 +39,7 @@ Reference analysis samples six frames per second for up to 30 seconds. Shots nee
 
 1. Select **Deploy to Cloudflare** at the top of this README. Sign in to Cloudflare and connect GitHub or GitLab if prompted.
 2. Choose a new repository and an unused Worker name. Keep the default commands `npx cf build` and `npx cf deploy --prebuilt`. Select **Deploy**.
-3. Open your new `workers.dev` address in desktop Chrome. Select **Create example MP4** and play the result.
+3. Open your new `workers.dev` address in desktop Chrome. Select **Export MP4** and play the result.
 
 The [Cloudflare setup](https://developers.cloudflare.com/workers/platform/deploy-buttons/) creates a copy of the source and connects it to Workers Builds. Push to your copy's production branch to update your site. The button publishes only Studio. It needs no Docker, R2 bucket, API key or paid Container. For the private render service, follow the [agent guide](agent/README.md#use-your-own-cloudflare-account).
 
@@ -50,7 +50,7 @@ The [Cloudflare setup](https://developers.cloudflare.com/workers/platform/deploy
 3. Choose a project name. Drop the ZIP and deploy it. Open the assigned `pages.dev` address, create the example MP4 and play it with sound.
 4. To update, create a new deployment inside the same Pages project and upload a new ZIP. Check the preview before promoting it.
 
-This uses [Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/). The five files fit the [Free plan limits](https://developers.cloudflare.com/pages/platform/limits/). No domain purchase, Docker, access token, storage bucket or paid Container is required. Cloudflare hosts the application. Each viewer supplies the render compute. A Direct Upload project cannot later switch to Git integration. Create a separate project if you want that workflow.
+This uses [Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/). The static files fit the [Free plan limits](https://developers.cloudflare.com/pages/platform/limits/). No domain purchase, Docker, access token, storage bucket or paid Container is required. Cloudflare hosts the application. Each viewer supplies the render compute. A Direct Upload project cannot later switch to Git integration. Create a separate project if you want that workflow.
 
 ### With source code and the Cloudflare CLI
 
@@ -114,7 +114,7 @@ Edit [sardine.config.json](sardine.config.json) for public settings. Keep secret
 
 The first output width and first configured Container size are the lab defaults. The instance map gives each size its own results directory. Restart dev servers and rebuild the affected targets after changing settings. The offline caption study keeps its own fixed timing.
 
-Sardine uses [Vite Plus](https://viteplus.dev/guide/build) for the browser build, development server, tests, formatting and checks. The Cloudflare CLI builds the Worker targets with the Cloudflare Vite plugin. Start the browser with `npm run lab:dev` or build the static site with `npm run lab`. Run `npm run test:lab` without Cloudflare credentials or Docker.
+Studio uses [Nuxt 5](https://nuxt.com/) (pinned alpha), [Nuxt UI](https://ui.nuxt.com/) and [Vite Plus](https://viteplus.dev/guide/build). Nuxt generates a static client. The Cloudflare Worker serves the client, the render lab and the ZIP. No server rendering or remote fonts are required. The Cloudflare CLI builds the Worker targets with the Cloudflare Vite plugin. Start the browser with `npm run lab:dev` or build the static site with `npm run lab`. Run `npm run test:lab` without Cloudflare credentials or Docker.
 
 [Add or remove a scene](lab/README.md#add-or-remove-a-scene) by editing one scene module and its registration. An agent can start with the same two files.
 

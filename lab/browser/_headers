@@ -1,8 +1,8 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Content-Security-Policy: default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' blob: https: http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; worker-src 'self' blob:
+  Content-Security-Policy: default-src 'self'; script-src 'self' NUXT_HASHES; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' blob: https: http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; worker-src 'self' blob:
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
-/app.js
-  Cache-Control: public, max-age=0, must-revalidate
+/_nuxt/*
+  Cache-Control: public, max-age=31536000, immutable

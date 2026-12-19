@@ -1,9 +1,8 @@
-import { readFileSync } from "node:fs";
 import workersLint from "@cloudflare/oxlint-config/vite-plus";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig } from "vite-plus";
-import { packageStudio } from "./scripts/package-studio.mjs";
-import { siteDirectory } from "./scripts/studio-site.mjs";
+import { packageStudio, buildStudio, writeLicenses } from "./scripts/package-studio.mjs";
+import { siteDirectory, labDevDirectory } from "./scripts/studio-site.mjs";
 
 export default defineConfig(({ mode }) => ({
 	envDir: false,
@@ -11,24 +10,32 @@ export default defineConfig(({ mode }) => ({
 	base: "./",
 	build: {
 		target: "es2023",
-		outDir: siteDirectory,
+		outDir: mode === "lab-dev" ? labDevDirectory : siteDirectory,
 		emptyOutDir: true,
-		rolldownOptions: { output: { entryFileNames: "app.js", codeSplitting: false } },
+		rolldownOptions: {
+			input: "lab.html",
+			output: { entryFileNames: "lab.js", codeSplitting: false },
+		},
 	},
 	plugins: [
 		// Studio serves static files. Only the server projects need Worker types.
-		mode !== "lab" && cloudflare({ types: { generate: false } }),
+		!mode.startsWith("lab") && cloudflare({ types: { generate: false } }),
 		{
 			name: "package-studio",
 			writeBundle({ dir }) {
-				packageStudio(dir);
+				writeLicenses(dir);
+				if (mode !== "lab-dev") {
+					packageStudio(dir);
+				}
 			},
 			generateBundle() {
-				this.emitFile({
-					type: "asset",
-					fileName: "mediabunny-license.txt",
-					source: readFileSync("node_modules/mediabunny/LICENSE"),
-				});
+				if (mode === "lab-dev") {
+					return;
+				}
+
+				for (const [fileName, source] of Object.entries(buildStudio())) {
+					this.emitFile({ type: "asset", fileName, source });
+				}
 			},
 		},
 	],
@@ -39,6 +46,10 @@ export default defineConfig(({ mode }) => ({
 		ignorePatterns: workersLint.ignorePatterns,
 		options: { typeAware: true, typeCheck: true },
 		overrides: [
+			{
+				files: ["studio/**/*.vue"],
+				globals: { defineEmits: "readonly", defineProps: "readonly", defineOptions: "readonly" },
+			},
 			{
 				// `import * as entrypoint` lets defineConfig infer the Worker's types.
 				// cf only reads the entrypoint's path and doesn't load the module.

@@ -1,29 +1,15 @@
-import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { zipSync } from "fflate";
-import { siteFiles, archiveName } from "./studio-site.mjs";
+import { siteFiles, archiveName, bundleFiles } from "./studio-site.mjs";
 
 const read = (name) => readFileSync(name, "utf8");
 const git = (...args) =>
 	execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 
-export function packageStudio(siteDirectory) {
-	const file = (name) => join(siteDirectory, name);
-	const { version } = JSON.parse(read("node_modules/mediabunny/package.json"));
-	const notices = [
-		"Sardine",
-		read("LICENSE"),
-		"Mediabunny " + version + " · Mozilla Public License 2.0",
-		"Source https://registry.npmjs.org/mediabunny/-/mediabunny-" + version + ".tgz",
-		"See mediabunny-license.txt for the licence.",
-	];
-	for (const family of ["dm-serif-display", "plus-jakarta-sans", "press-start-2p"]) {
-		notices.push(family, read("node_modules/@fontsource/" + family + "/LICENSE"));
-	}
-	writeFileSync(file("licenses.txt"), notices.join("\n\n") + "\n");
-	writeFileSync(file("_headers"), read("lab/browser/_headers"));
-
+function sourceUrl() {
 	// A fork or source archive can build without Git or a configured remote.
 	const repository = "https://github.com/gabrielstuff/sardine";
 
@@ -37,17 +23,72 @@ export function packageStudio(siteDirectory) {
 	} catch {
 		// The upstream source link remains available in exported trees.
 	}
-	const html = read(file("index.html"))
-		.replace('href="' + repository + '"', 'href="' + source + '"')
-		.replace('href="' + repository + "#", 'href="' + source + "#");
-	writeFileSync(file("index.html"), html);
-	const unknown = readdirSync(siteDirectory).filter(
-		(name) => !siteFiles.includes(name) && name !== archiveName,
+	return source;
+}
+
+// Both the Cloudflare build and the portable ZIP use this exact static client.
+export function buildStudio() {
+	execFileSync(process.execPath, ["node_modules/nuxt/bin/nuxt.mjs", "generate", "studio"], {
+		stdio: "inherit",
+		env: { ...process.env, NITRO_PRESET: "static", NUXT_PUBLIC_SOURCE: sourceUrl() },
+	});
+	const dir = "studio/.output/public";
+	// The client has no server data. Drop the build timestamp for reproducible archives.
+	const html = read(join(dir, "index.html")).replace(
+		/("prerenderedAt":1,"serverRendered":2\},)\d+/,
+		(_, prefix) => prefix + "0",
 	);
-	if (unknown.length) {
-		throw Error("Unexpected static files: " + unknown.join(", "));
+	return {
+		"index.html": html,
+		...Object.fromEntries(bundleFiles(dir).map((name) => [name, readFileSync(join(dir, name))])),
+	};
+}
+
+export function writeLicenses(siteDirectory) {
+	const file = (name) => join(siteDirectory, name);
+	const { version } = JSON.parse(read("node_modules/mediabunny/package.json"));
+	const notices = [
+		"Sardine",
+		read("LICENSE"),
+		"Geist",
+		read("node_modules/@fontsource-variable/geist/LICENSE"),
+		"Nuxt",
+		read("node_modules/nuxt/LICENSE"),
+		"Nuxt UI",
+		read("node_modules/@nuxt/ui/LICENSE.md"),
+		"Vue",
+		read("node_modules/vue/LICENSE"),
+		"Mediabunny " + version + " · Mozilla Public License 2.0",
+		"Source https://registry.npmjs.org/mediabunny/-/mediabunny-" + version + ".tgz",
+		"See mediabunny-license.txt for the licence.",
+	];
+	for (const family of ["dm-serif-display", "plus-jakarta-sans", "press-start-2p"]) {
+		notices.push(family, read("node_modules/@fontsource/" + family + "/LICENSE"));
 	}
-	const assets = Object.fromEntries(siteFiles.map((name) => [name, readFileSync(file(name))]));
+	writeFileSync(file("licenses.txt"), notices.join("\n\n") + "\n");
+	writeFileSync(file("mediabunny-license.txt"), readFileSync("node_modules/mediabunny/LICENSE"));
+}
+export function packageStudio(siteDirectory) {
+	const file = (name) => join(siteDirectory, name);
+	writeFileSync(
+		file("lab.html"),
+		read(file("lab.html")).replaceAll(
+			'href="https://github.com/gabrielstuff/sardine"',
+			'href="' + sourceUrl() + '"',
+		),
+	);
+	// Authorise only the inline scripts generated for this build.
+	const scripts = [...read(file("index.html")).matchAll(/<script[^>]*>([^<]+)<\/script>/g)];
+	const hashes = scripts.map(
+		([, body]) => "'sha256-" + createHash("sha256").update(body).digest("base64") + "'",
+	);
+	writeFileSync(
+		file("_headers"),
+		read("lab/browser/_headers").replace("NUXT_HASHES", hashes.join(" ")),
+	);
+	const assets = Object.fromEntries(
+		siteFiles(siteDirectory).map((name) => [name, readFileSync(file(name))]),
+	);
 	const zip = zipSync(assets, { level: 9, mtime: new Date(2000, 0, 1) });
 	writeFileSync(file(archiveName), zip);
 	process.stdout.write("Cloudflare upload ready · " + file(archiveName) + "\n");

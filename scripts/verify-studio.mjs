@@ -16,8 +16,8 @@ assert.deepEqual(JSON.parse(readFileSync(join(worker, "worker.config.json"), "ut
 	compatibilityDate: deployment.compatibilityDate,
 });
 
-const files = [...siteFiles, archiveName].sort();
-assert.deepEqual(readdirSync(assets).sort(), files);
+const files = [...siteFiles(siteDirectory), archiveName].sort();
+assert.deepEqual([...siteFiles(assets), archiveName].sort(), files);
 for (const name of files) {
 	assert.ok(
 		readFileSync(join(assets, name)).equals(readFileSync(join(siteDirectory, name))),
