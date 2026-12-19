@@ -1,0 +1,68 @@
+{
+	"title": "Setting duels",
+	"width": 1080,
+	"height": 1920,
+	"fps": 30,
+	"shots": [
+		{
+			"id": "duels",
+			"seconds": 15,
+			"tiers": {
+				"title": "TIER LIST",
+				"tag": "Sardine",
+				"heading": ["Choose our next film setting"],
+				"question": ["Which setting", "won the vote?"],
+				"source": "Illustrative results from a fictional audience poll",
+				"rows": [
+					{
+						"heading": ["Winner"]
+					},
+					{
+						"heading": ["Second"]
+					},
+					{
+						"heading": ["Also", "popular"]
+					}
+				],
+				"roundStarts": [1.5, 5.75],
+				"entries": [
+					{
+						"label": "Sea",
+						"value": 12,
+						"tier": 3,
+						"at": 3.75
+					},
+					{
+						"label": "Forest",
+						"value": 46,
+						"tier": 1,
+						"at": 9.5
+					},
+					{
+						"label": "City",
+						"value": 17,
+						"tier": 3,
+						"at": 5.25
+					},
+					{
+						"label": "Space",
+						"value": 25,
+						"tier": 2,
+						"at": 8
+					}
+				],
+				"result": {
+					"at": 10,
+					"heading": "Next stop",
+					"unit": "of votes"
+				},
+				"endCard": {
+					"at": 12,
+					"heading": ["Join the next poll"],
+					"detail": "Help us choose our next adventure.",
+					"action": "Vote now"
+				}
+			}
+		}
+	]
+}

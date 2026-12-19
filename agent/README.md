@@ -58,6 +58,21 @@ Run `npx --offline sardine render examples/ranking.json --local --output ranking
 - Keep labels short. A podium label such as `Red + Blue` splits at the plus sign. Preview long names before export.
 - The list replaces the results with an end card. An optional `endCard.footer` replaces the brand on that card. The podium keeps the results visible. It shows `endCard.detail` before the final action, then a single heading and the action below the ranking.
 
+## Compare cards or show shares of a total
+
+Run either example locally or send the JSON to `sardine_create`.
+
+```sh
+npx --offline sardine render examples/tiers.json --local --output duels.mp4
+npx --offline sardine render examples/grid.json --local --output grid.mp4
+```
+
+The [tier list](../examples/tiers.json) pairs cards in up to four rounds. Supply two to four rows. Set each card's `tier` to its row number, starting at one. Use up to four cards per row. Supply the cards in the order you want in the opening deck. The `at` time of each card sets its landing time in seconds. Sardine pairs consecutive landings, left first. It places higher percentages first within a row. Omit a percentage to show the row name instead.
+
+Set one `roundStarts` time per pair. Allow 1.5 seconds before the first landing, 1.25 seconds between landings and 0.3 seconds before the next round or result. The last card must land in the first row with a percentage. The result uses that card's label and value. Allow one second for the result and 1.5 seconds for the optional end card.
+
+The [percentage grid](../examples/grid.json) shows one figure per percentage point. Give two to six positive whole percentages that add up to 100. Use categories that do not overlap. Keep grouped values together when individual shares are unknown. Set the first time to zero, or set a `question` and leave at least one second before the first reveal. The opening question shows the largest share. The figures keep their positions. The labels start in text order and sort by share after the last reveal. Use a single heading line. Allow one second per entry and per optional end card.
+
 ## Use your own Cloudflare account
 
 Use one trusted operator for each installation. The same bearer can access every movie and spend on every job. Keep the bucket private. Choose a unique `cloudflare.agentWorker` in [sardine.config.json](../sardine.config.json). The [Container service](https://developers.cloudflare.com/containers/platform/pricing/) needs Workers Paid. Use a Docker daemon and a signed-in Cloudflare CLI profile.

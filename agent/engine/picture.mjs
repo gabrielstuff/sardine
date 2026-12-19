@@ -1,4 +1,5 @@
 import { createCanvas } from "./canvas.mjs";
+import { drawTiers } from "./tiers.mjs";
 import { drawRanking } from "./ranking.mjs";
 import { drawPercentages } from "./percentages.mjs";
 import { films, paint, frames as sourceFrames } from "../../lab/films.mjs";
@@ -107,10 +108,12 @@ export function drawFrame(canvas, source, index, count, fps) {
 		phase = index / Math.max(1, count - 1);
 	ctx.save();
 	rect(ctx, 0, 0, w, h, shot.background);
-	if (shot.percentages || shot.ranking) {
+	if (shot.percentages || shot.ranking || shot.tiers) {
 		ctx.save();
 		ctx.scale(w / 720, h / 1280);
-		if (shot.ranking) {
+		if (shot.tiers) {
+			drawTiers(ctx, shot.tiers, time);
+		} else if (shot.ranking) {
 			drawRanking(ctx, shot.ranking, time);
 		} else {
 			drawPercentages(ctx, shot.percentages, time, shot.seconds);

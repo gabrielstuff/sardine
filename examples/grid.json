@@ -1,0 +1,56 @@
+{
+	"title": "Audience poll",
+	"width": 1080,
+	"height": 1920,
+	"fps": 30,
+	"shots": [
+		{
+			"id": "poll",
+			"seconds": 10,
+			"percentages": {
+				"layout": "grid",
+				"brand": "Sardine",
+				"heading": ["Next film setting"],
+				"context": "Where should we go?",
+				"metric": "POLL",
+				"question": {
+					"label": "Who won?",
+					"detail": "of the audience chose the same setting."
+				},
+				"source": "Illustrative results from a fictional audience poll",
+				"entries": [
+					{
+						"label": "Sea",
+						"value": 12,
+						"at": 1.5,
+						"detail": "Share of votes"
+					},
+					{
+						"label": "City",
+						"value": 17,
+						"at": 3,
+						"detail": "Share of votes"
+					},
+					{
+						"label": "Space",
+						"value": 25,
+						"at": 4.5,
+						"detail": "Share of votes"
+					},
+					{
+						"label": "Forest",
+						"value": 46,
+						"at": 6,
+						"detail": "Share of votes"
+					}
+				],
+				"endCard": {
+					"at": 8,
+					"heading": ["Join the next poll"],
+					"detail": "Each figure represents 1% of votes.",
+					"action": "Vote now"
+				}
+			}
+		}
+	]
+}

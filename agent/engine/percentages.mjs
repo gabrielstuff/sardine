@@ -1,3 +1,4 @@
+import { drawGrid } from "./grid.mjs";
 import { rect, circle, clamp, ease } from "../../lab/domain/drawing.mjs";
 import {
 	brandMark,
@@ -228,7 +229,9 @@ function chart(ctx, data, time, index, duration) {
 
 export function drawPercentages(ctx, data, time, duration) {
 	const index = data.entries.findLastIndex((entry) => entry.at <= time);
-	if (data.layout === "counter") {
+	if (data.layout === "grid") {
+		drawGrid(ctx, data, time, index);
+	} else if (data.layout === "counter") {
 		counter(ctx, data, time, index, duration);
 	} else {
 		chart(ctx, data, time, index, duration);

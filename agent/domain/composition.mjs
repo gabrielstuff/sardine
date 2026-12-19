@@ -33,6 +33,37 @@ const endCard = z.strictObject({
 	detail: label.max(52),
 	action: label.max(24),
 });
+const closing = endCard.extend({ footer: label.max(36).optional() }).optional();
+const percent = z.number().int().min(0).max(100);
+const tiers = z
+	.strictObject({
+		title: label.max(22),
+		tag: label.max(24),
+		heading: z.array(label.max(54)).min(1).max(2),
+		question: heading.max(2),
+		source: label.max(82),
+		rows: z
+			.array(z.strictObject({ heading: heading.max(2), detail: label.max(24).optional() }))
+			.min(2)
+			.max(4),
+		roundStarts: z.array(time).min(1).max(4),
+		entries: z
+			.array(
+				z.strictObject({
+					label: label.max(22),
+					tier: z.number().int().min(1).max(4),
+					at: time,
+					value: percent.optional(),
+				}),
+			)
+			.min(2)
+			.max(8),
+		result: z.strictObject({ at: time, heading: label.max(32), unit: label.max(36) }),
+		endCard: closing,
+	})
+	.describe(
+		"9:16 tier list. Supply cards in deck order. Each round places two cards in order of their at times. Tier 1 is the top row. The last card wins.",
+	);
 const ranking = z
 	.strictObject({
 		layout: z.enum(["list", "podium"]),
@@ -44,7 +75,7 @@ const ranking = z
 			.array(z.strictObject({ at: time, label: label.max(28) }))
 			.min(3)
 			.max(8),
-		endCard: endCard.extend({ footer: label.max(36).optional() }).optional(),
+		endCard: closing,
 	})
 	.describe(
 		"9:16 countdown, lowest rank first and winner last. Reveal times in seconds, at least half a second apart.",
@@ -62,7 +93,7 @@ const percentages = z
 				z.strictObject({
 					at: time,
 					label: label.max(10),
-					value: z.number().int().min(0).max(100),
+					value: percent,
 				}),
 			)
 			.min(2)
@@ -72,6 +103,28 @@ const percentages = z
 	})
 	.describe(
 		"9:16 percentage comparison. Start at zero seconds. Allow at least one second per entry and end card.",
+	);
+const grid = percentages
+	.omit({ suffix: true })
+	.extend({
+		layout: z.literal("grid"),
+		question: z.strictObject({ label: label.max(22), detail: label.max(46) }).optional(),
+		heading: heading.length(1),
+		entries: z
+			.array(
+				z.strictObject({
+					at: time,
+					label: label.max(26),
+					value: percent.min(1),
+					detail: label.max(46).optional(),
+				}),
+			)
+			.min(2)
+			.max(6),
+		endCard: endCard.extend({ heading: heading.length(1) }).optional(),
+	})
+	.describe(
+		"Show shares of one total as 100 cells. Use two to six positive whole percentages adding to 100. A leading question shows the largest value before revealing labels with their values.",
 	);
 const dimension = z.number().int().min(180).max(3840).multipleOf(2);
 const overlay = z
@@ -102,7 +155,8 @@ export const shotSchema = z.strictObject({
 	body: label.optional(),
 	label: label.optional(),
 	caption: label.optional(),
-	percentages: percentages.optional(),
+	percentages: z.union([percentages, grid]).optional(),
+	tiers: tiers.optional(),
 	ranking: ranking.optional(),
 	graphic: z.enum(["orbit", "bars", "wave", "none"]).optional(),
 	values: z.array(z.number().positive().max(1e6)).min(1).max(12).optional(),
@@ -123,6 +177,39 @@ export const recipeSchema = z.strictObject({
 	music: ratio.optional().describe("Gain from 0 to 1. Zero mutes the score."),
 	voice: assetId.optional().describe("ID of a previously imported mono WAV narration."),
 });
+function validateTiers(data, seconds) {
+	const { entries, rows, roundStarts, result, endCard } = data;
+	if (entries.length !== roundStarts.length * 2) {
+		throw new Error("Provide two cards per round");
+	}
+	const counts = rows.map(() => 0);
+	for (const entry of entries) {
+		if (entry.tier > rows.length || ++counts[entry.tier - 1] > 4) {
+			throw new Error("Use existing tiers with at most four cards each");
+		}
+	}
+	const ordered = entries.toSorted((a, b) => a.at - b.at);
+	const winner = ordered.at(-1);
+	if (winner.tier !== 1 || winner.value === undefined) {
+		throw new Error("The last card needs a top tier and a percentage");
+	}
+	let next = 0;
+	for (const [index, start] of roundStarts.entries()) {
+		const first = ordered[2 * index].at;
+		const second = ordered[2 * index + 1].at;
+		if (start < next - 1e-9 || first - start < 1.5 - 1e-9 || second - first < 1.25 - 1e-9) {
+			throw new Error("Allow 1.5 seconds for the first placement and 1.25 for the second");
+		}
+		next = second + 0.3;
+	}
+	if (
+		result.at < next - 1e-9 ||
+		(endCard?.at ?? seconds) - result.at < 1 ||
+		(endCard && seconds - endCard.at < 1.5)
+	) {
+		throw new Error("Leave time for the tier result and end card");
+	}
+}
 export function compose(input) {
 	const recipe = recipeSchema.parse(input);
 	const {
@@ -147,7 +234,8 @@ export function compose(input) {
 		if (frames < 1) {
 			throw new Error("Shot shorter than one frame: " + shot.id);
 		}
-		const portrait = shot.percentages ?? shot.ranking;
+		const layouts = [shot.percentages, shot.ranking, shot.tiers].filter(Boolean);
+		const [portrait] = layouts;
 		if (
 			(shot.scene || portrait) &&
 			[
@@ -163,16 +251,19 @@ export function compose(input) {
 		) {
 			throw new Error("Use layers over a catalog scene or a portrait layout.");
 		}
-		if (portrait) {
-			if (
-				shot.scene ||
-				shot.caption ||
-				(shot.percentages && shot.ranking) ||
-				width * 16 !== height * 9
-			) {
-				throw new Error("Use one portrait layout in its own 9:16 shot without a caption");
-			}
+		if (
+			portrait &&
+			(shot.scene || shot.caption || layouts.length > 1 || width * 16 !== height * 9)
+		) {
+			throw new Error("Use one portrait layout in its own 9:16 shot without a caption");
+		}
+		if (shot.tiers) {
+			validateTiers(shot.tiers, shot.seconds);
+		} else if (portrait) {
 			const { entries, endCard, layout, heading } = portrait;
+			if (layout === "grid" && entries.reduce((total, row) => total + row.value, 0) !== 100) {
+				throw new Error("Grid percentages must total 100");
+			}
 			if (layout === "podium" && (endCard?.heading.length > 1 || endCard?.footer)) {
 				throw new Error("Use one podium end heading and no footer");
 			}
@@ -184,7 +275,11 @@ export function compose(input) {
 				times.push(endCard.at);
 			}
 			const minSeconds = shot.ranking ? 0.5 : 1;
-			if (shot.percentages && times[0] !== 0) {
+			if (layout === "grid" && portrait.question) {
+				if (times[0] < 1) {
+					throw new Error("Allow at least one second for the grid question");
+				}
+			} else if (shot.percentages && times[0] !== 0) {
 				throw new Error("Start comparisons at zero");
 			}
 			if (times.some((at, i) => (times[i + 1] ?? shot.seconds) - at < minSeconds - 1e-9)) {
