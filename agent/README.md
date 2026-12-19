@@ -44,6 +44,12 @@ ffmpeg -i narration.m4a -ar 48000 -ac 1 -c:a pcm_s16le narration.wav
 npx --offline sardine voice narration.wav
 ```
 
+## Compare percentages in a vertical video
+
+Run `npx --offline sardine render examples/percentages.json --local --output comparison.mp4`. Edit the [example](../examples/percentages.json) or supply the same recipe to `sardine_create`. Set `percentages.layout` to `chart` for a cumulative comparison or `counter` to reveal individual digits. The counter shows question marks during a reveal so a paused frame cannot display a made-up percentage.
+
+Use a 9:16 shot with two to five entries. Each entry supplies a label, an integer percentage between 0 and 100 and a start time in seconds. Start at zero. Allow at least one second per entry and for the optional end card. Provide the source and distinguish estimates from observations. Chart headings allow two lines. Counter headings allow three. Use layers for extra artwork. The renderer uses [Plus Jakarta Sans](https://www.npmjs.com/package/@fontsource/plus-jakarta-sans) from the package lock. Keep its license with distributed copies.
+
 ## Use your own Cloudflare account
 
 Use one trusted operator for each installation. The same bearer can access every movie and spend on every job. Keep the bucket private. Choose a unique `cloudflare.agentWorker` in [sardine.config.json](../sardine.config.json). The [Container service](https://developers.cloudflare.com/containers/platform/pricing/) needs Workers Paid. Use a Docker daemon and a signed-in Cloudflare CLI profile.

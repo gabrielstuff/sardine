@@ -26,6 +26,38 @@ const label = z
 	.min(1)
 	.max(180)
 	.regex(/^[^\p{C}]+$/u);
+const heading = z.array(label.max(36)).min(1).max(3);
+const percentages = z
+	.strictObject({
+		layout: z.enum(["counter", "chart"]),
+		brand: label.max(20),
+		heading,
+		context: label.max(42).optional(),
+		metric: label.max(44),
+		source: label.max(68),
+		entries: z
+			.array(
+				z.strictObject({
+					at: time,
+					label: label.max(10),
+					value: z.number().int().min(0).max(100),
+				}),
+			)
+			.min(2)
+			.max(5),
+		suffix: label.max(22).optional(),
+		endCard: z
+			.strictObject({
+				at: time,
+				heading,
+				detail: label.max(52),
+				action: label.max(24),
+			})
+			.optional(),
+	})
+	.describe(
+		"9:16 percentage comparison. Start at zero seconds. Allow at least one second per entry and end card.",
+	);
 const dimension = z.number().int().min(180).max(3840).multipleOf(2);
 const overlay = z
 	.strictObject({
@@ -55,6 +87,7 @@ export const shotSchema = z.strictObject({
 	body: label.optional(),
 	label: label.optional(),
 	caption: label.optional(),
+	percentages: percentages.optional(),
 	graphic: z.enum(["orbit", "bars", "wave", "none"]).optional(),
 	values: z.array(z.number().positive().max(1e6)).min(1).max(12).optional(),
 	background: hex.optional(),
@@ -99,7 +132,7 @@ export function compose(input) {
 			throw new Error("Shot shorter than one frame: " + shot.id);
 		}
 		if (
-			shot.scene &&
+			(shot.scene || shot.percentages) &&
 			[
 				shot.title,
 				shot.body,
@@ -111,11 +144,25 @@ export function compose(input) {
 				shot.accent,
 			].some((v) => v !== undefined)
 		) {
-			throw new Error(
-				"Use caption or layers over a catalog scene. Use title, body and graphics on a custom shot.",
-			);
+			throw new Error("Use layers over a catalog scene or percentage comparison.");
 		}
-		if (!shot.scene && !shot.title && !shot.layers?.length) {
+		if (shot.percentages) {
+			if (shot.scene || shot.caption || width * 16 !== height * 9) {
+				throw new Error("A percentage comparison needs its own 9:16 shot without a caption");
+			}
+			const { entries, endCard, layout, heading } = shot.percentages;
+			if (layout === "chart" && (heading.length > 2 || endCard?.heading.length > 2)) {
+				throw new Error("Chart headings permit two lines");
+			}
+			const times = entries.map((entry) => entry.at);
+			if (endCard) {
+				times.push(endCard.at);
+			}
+			if (times[0] !== 0 || times.some((at, i) => (times[i + 1] ?? shot.seconds) - at < 1)) {
+				throw new Error("Start at zero and allow one second per entry and end card");
+			}
+		}
+		if (!shot.scene && !shot.percentages && !shot.title && !shot.layers?.length) {
 			throw new Error("Custom shots require a title or layers");
 		}
 		if (shot.values && shot.graphic !== "bars") {

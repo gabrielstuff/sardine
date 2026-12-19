@@ -1,4 +1,5 @@
 import { createCanvas } from "./canvas.mjs";
+import { drawPercentages } from "./percentages.mjs";
 import { films, paint, frames as sourceFrames } from "../../lab/films.mjs";
 import { ease, rect, circle, path, gradient } from "../../lab/domain/drawing.mjs";
 import { theme, limits, timeline, inspect } from "../domain/composition.mjs";
@@ -105,7 +106,12 @@ export function drawFrame(canvas, source, index, count, fps) {
 		phase = index / Math.max(1, count - 1);
 	ctx.save();
 	rect(ctx, 0, 0, w, h, shot.background);
-	if (shot.scene) {
+	if (shot.percentages) {
+		ctx.save();
+		ctx.scale(w / 720, h / 1280);
+		drawPercentages(ctx, shot.percentages, time, shot.seconds);
+		ctx.restore();
+	} else if (shot.scene) {
 		const film = catalog.get(shot.scene);
 		if (!film) {
 			throw new Error("Unknown catalog animation");

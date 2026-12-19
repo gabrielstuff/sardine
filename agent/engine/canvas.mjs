@@ -15,4 +15,11 @@ for (const face of ["DejaVuSans", "DejaVuSans-Bold", "DejaVuSansMono", "DejaVuSa
 		throw new Error("Missing font " + face);
 	}
 }
+for (const weight of [600, 800]) {
+	const file =
+		"@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-" + weight + "-normal.woff2";
+	if (!GlobalFonts.registerFromPath(fileURLToPath(import.meta.resolve(file)), "Jakarta" + weight)) {
+		throw new Error("Missing display font " + weight);
+	}
+}
 export { createCanvas };

@@ -1,0 +1,48 @@
+{
+	"title": "Project progress",
+	"width": 1080,
+	"height": 1920,
+	"fps": 30,
+	"shots": [
+		{
+			"id": "timeline",
+			"seconds": 10,
+			"percentages": {
+				"layout": "chart",
+				"brand": "Sardine",
+				"heading": ["The final cut"],
+				"context": "Four days in the studio",
+				"metric": "Frames approved",
+				"source": "Illustrative data",
+				"entries": [
+					{
+						"at": 0,
+						"label": "Mon",
+						"value": 12
+					},
+					{
+						"at": 2,
+						"label": "Tue",
+						"value": 34
+					},
+					{
+						"at": 4,
+						"label": "Wed",
+						"value": 78
+					},
+					{
+						"at": 6,
+						"label": "Thu",
+						"value": 100
+					}
+				],
+				"endCard": {
+					"at": 8,
+					"heading": ["Ready to watch?"],
+					"detail": "Every frame has passed review.",
+					"action": "Watch the film"
+				}
+			}
+		}
+	]
+}
