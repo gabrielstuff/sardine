@@ -73,6 +73,20 @@ Set one `roundStarts` time per pair. Allow 1.5 seconds before the first landing,
 
 The [percentage grid](../examples/grid.json) shows one figure per percentage point. Give two to six positive whole percentages that add up to 100. Use categories that do not overlap. Keep grouped values together when individual shares are unknown. Set the first time to zero, or set a `question` and leave at least one second before the first reveal. The opening question shows the largest share. The figures keep their positions. The labels start in text order and sort by share after the last reveal. Use a single heading line. Allow one second per entry and per optional end card.
 
+## Make a portrait guide
+
+```sh
+npx --offline sardine render examples/guide.json --local --output guide.mp4
+```
+
+The [study guide](../examples/guide.json) shows all three page layouts. Give each 9:16 shot a `guide` with a series name, a page number in `folio`, a short `kicker` and one to three heading lines. Add optional `tip` and `source` fields. Keep the main text short for phone screens.
+
+- Use `notes` for two or three items on a sheet of paper. Each item has a short label (up to three characters), a title and one or two detail lines. Add a `stamp` if needed.
+- Use `columns` for two alternatives. Each has a label, a title and up to three detail lines.
+- Use `focus` for one animated `icon`. Choose `clock`, `book`, `ruler`, `compass`, `case` or `calendar`.
+
+Time each entry with `at` in seconds from the start of the shot. Use `guide.captions` for up to eight timed captions instead of the shot caption. Give each caption an `at` time and one or two `lines`. Leave half a second or more per entry and per caption, including the last. To highlight words, set `marker` on the page or caption to an exact substring of one heading or caption line.
+
 ## Animate a baby tooth
 
 ```sh

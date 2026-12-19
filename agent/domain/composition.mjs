@@ -126,6 +126,73 @@ const grid = percentages
 	.describe(
 		"Show shares of one total as 100 cells. Use two to six positive whole percentages adding to 100. A leading question shows the largest value before revealing labels with their values.",
 	);
+const guideEntry = z.strictObject({
+	at: time,
+	label: label.max(20),
+	title: label.max(34),
+	details: z.array(label.max(44)).min(1).max(2),
+});
+const guidePage = z.strictObject({
+	series: label.max(38),
+	folio: label.max(14),
+	kicker: label.max(42),
+	heading,
+	marker: label.max(30).optional(),
+	source: label.max(65).optional(),
+	tip: label.max(46).optional(),
+	captions: z
+		.array(z.strictObject({ at: time, lines: heading.max(2), marker: label.max(30).optional() }))
+		.max(8)
+		.optional(),
+});
+const guide = z
+	.discriminatedUnion("layout", [
+		guidePage.extend({
+			layout: z.literal("notes"),
+			entries: z
+				.array(guideEntry.extend({ label: label.max(3) }))
+				.min(2)
+				.max(3),
+			stamp: label.max(15).optional(),
+		}),
+		guidePage.extend({
+			layout: z.literal("columns"),
+			entries: z
+				.array(
+					guideEntry.extend({
+						title: label.max(17),
+						details: z.array(label.max(23)).min(1).max(3),
+					}),
+				)
+				.length(2),
+		}),
+		guidePage.extend({
+			layout: z.literal("focus"),
+			icon: z.enum(["clock", "book", "ruler", "compass", "case", "calendar"]),
+		}),
+	])
+	.describe(
+		"A portrait guide with timed notes, two columns or an animated illustration. Marker text must occur on a single line.",
+	);
+
+function checkMarker(lines, marker) {
+	if (marker && !lines.some((line) => line.includes(marker))) {
+		throw new Error("Guide marker must occur on one line");
+	}
+}
+
+function validateGuide(page, duration) {
+	checkMarker(page.heading, page.marker);
+	for (const cue of page.captions ?? []) {
+		checkMarker(cue.lines, cue.marker);
+	}
+	for (const items of [page.entries ?? [], page.captions ?? []]) {
+		if (items.some((item, index) => (items[index + 1]?.at ?? duration) - item.at < 0.5 - 1e-9)) {
+			throw new Error("Allow at least half a second per guide entry or caption");
+		}
+	}
+}
+
 const tooth = z
 	.strictObject({
 		style: z.enum(["pixel", "atlas"]),
@@ -190,6 +257,7 @@ export const shotSchema = z.strictObject({
 	percentages: z.union([percentages, grid]).optional(),
 	tiers: tiers.optional(),
 	tooth: tooth.optional(),
+	guide: guide.optional(),
 	ranking: ranking.optional(),
 	graphic: z.enum(["orbit", "bars", "wave", "none"]).optional(),
 	values: z.array(z.number().positive().max(1e6)).min(1).max(12).optional(),
@@ -267,7 +335,9 @@ export function compose(input) {
 		if (frames < 1) {
 			throw new Error("Shot shorter than one frame: " + shot.id);
 		}
-		const layouts = [shot.percentages, shot.ranking, shot.tiers, shot.tooth].filter(Boolean);
+		const layouts = [shot.percentages, shot.ranking, shot.tiers, shot.tooth, shot.guide].filter(
+			Boolean,
+		);
 		const [portrait] = layouts;
 		if (
 			(shot.scene || portrait) &&
@@ -290,7 +360,9 @@ export function compose(input) {
 		) {
 			throw new Error("Use one portrait layout in its own 9:16 shot without a caption");
 		}
-		if (shot.tooth) {
+		if (shot.guide) {
+			validateGuide(shot.guide, shot.seconds);
+		} else if (shot.tooth) {
 			const cues = shot.tooth.cues ?? [];
 			if (cues.some((cue, index) => (cues[index + 1]?.at ?? shot.seconds) - cue.at < 0.5 - 1e-9)) {
 				throw new Error("Allow at least half a second per tooth label");

@@ -22,4 +22,10 @@ for (const weight of [600, 800]) {
 		throw new Error("Missing display font " + weight);
 	}
 }
+for (const style of ["normal", "italic"]) {
+	const file = "@fontsource/dm-serif-display/files/dm-serif-display-latin-400-" + style + ".woff2";
+	if (!GlobalFonts.registerFromPath(fileURLToPath(import.meta.resolve(file)), "Display" + style)) {
+		throw new Error("Missing serif font " + style);
+	}
+}
 export { createCanvas, Path2D };

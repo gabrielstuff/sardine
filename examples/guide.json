@@ -1,0 +1,87 @@
+{
+	"title": "Study notes",
+	"width": 720,
+	"height": 1280,
+	"fps": 30,
+	"shots": [
+		{
+			"id": "focus",
+			"seconds": 2,
+			"guide": {
+				"series": "STUDY NOTES",
+				"kicker": "PLAN A WEEK",
+				"heading": ["Start with", "one hour."],
+				"marker": "one",
+				"folio": "01 / 03",
+				"layout": "focus",
+				"icon": "clock",
+				"tip": "Put it on your calendar."
+			}
+		},
+		{
+			"id": "columns",
+			"seconds": 4,
+			"guide": {
+				"series": "STUDY NOTES",
+				"kicker": "CHOOSE YOUR SETTING",
+				"heading": ["Where can", "you focus?"],
+				"marker": "Where",
+				"folio": "02 / 03",
+				"layout": "columns",
+				"entries": [
+					{
+						"at": 0,
+						"label": "INDIVIDUAL",
+						"title": "Library",
+						"details": ["A quiet desk", "Books nearby"]
+					},
+					{
+						"at": 0.8,
+						"label": "TOGETHER",
+						"title": "Study room",
+						"details": ["A shared table", "Group discussion"]
+					}
+				],
+				"captions": [
+					{
+						"at": 0,
+						"lines": ["Need some quiet?"],
+						"marker": "quiet"
+					},
+					{
+						"at": 1.75,
+						"lines": ["Or a second opinion?"],
+						"marker": "second opinion"
+					}
+				]
+			}
+		},
+		{
+			"id": "notes",
+			"seconds": 3,
+			"guide": {
+				"series": "STUDY NOTES",
+				"kicker": "PACK YOUR BAG",
+				"heading": ["Take what", "you need."],
+				"marker": "Take",
+				"folio": "03 / 03",
+				"layout": "notes",
+				"entries": [
+					{
+						"at": 0,
+						"label": "01",
+						"title": "A task",
+						"details": ["Pick a problem to solve."]
+					},
+					{
+						"at": 0.65,
+						"label": "02",
+						"title": "A notebook",
+						"details": ["Write down one question."]
+					}
+				],
+				"stamp": "READY"
+			}
+		}
+	]
+}

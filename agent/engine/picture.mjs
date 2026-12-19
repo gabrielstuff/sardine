@@ -1,5 +1,6 @@
 import { createCanvas } from "./canvas.mjs";
 import { drawTooth } from "./tooth/scene.mjs";
+import { drawGuide } from "./guide.mjs";
 import { drawTiers } from "./tiers.mjs";
 import { drawRanking } from "./ranking.mjs";
 import { drawPercentages } from "./percentages.mjs";
@@ -109,10 +110,12 @@ export function drawFrame(canvas, source, index, count, fps) {
 		phase = index / Math.max(1, count - 1);
 	ctx.save();
 	rect(ctx, 0, 0, w, h, shot.background);
-	if (shot.percentages || shot.ranking || shot.tiers || shot.tooth) {
+	if (shot.percentages || shot.ranking || shot.tiers || shot.tooth || shot.guide) {
 		ctx.save();
 		ctx.scale(w / 720, h / 1280);
-		if (shot.tooth) {
+		if (shot.guide) {
+			drawGuide(ctx, shot.guide, time, shot.seconds);
+		} else if (shot.tooth) {
 			drawTooth(ctx, shot.tooth, time, shot.seconds);
 		} else if (shot.tiers) {
 			drawTiers(ctx, shot.tiers, time);
