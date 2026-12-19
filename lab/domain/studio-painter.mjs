@@ -1,6 +1,7 @@
 import { coast, coastPalette } from "./coast.mjs";
 import { rect, circle, ease, seededRandom as random, tau } from "./drawing.mjs";
 import { makeRotaryPlate } from "./rotary-plate.mjs";
+import { rotaryCaptionFraction } from "./studio.mjs";
 const paper = "#fbf4df",
 	ink = "#0d222b";
 function label(ctx, s, x, y, size, color, align = "left", font = "Jakarta800", width = Infinity) {
@@ -189,6 +190,8 @@ function album(ctx, images, page, t, w, h, entrance) {
 			cover(ctx, image(1), seam, 0, w - seam, h, 1 - pan, 1.08);
 		}
 	} else {
+		// Transparent photos must not retain pixels from an earlier frame.
+		rect(ctx, 0, 0, w, h, paper);
 		cover(ctx, image(0), 0, 0, w, h, pan, 1.02 + motion * t * 0.17);
 	}
 	if (!text) {
@@ -288,8 +291,8 @@ function scenery(ctx, page, t, w, h) {
 }
 export function studioPainter(createCanvas) {
 	const plates = new Map();
-	return (canvas, shot, index, frames, fps, images = []) => {
-		const page = shot.studio;
+	return (canvas, shot, index, frames, fps, images = [], { captions = true } = {}) => {
+		const page = captions ? shot.studio : { ...shot.studio, text: "" };
 		const ctx = canvas.getContext("2d"),
 			w = canvas.width,
 			h = canvas.height,
@@ -306,16 +309,34 @@ export function studioPainter(createCanvas) {
 					plates.set(french, makeRotaryPlate(createCanvas, french));
 				}
 				const plate = plates.get(french)((page.startFrame + index) / fps);
-				const factor = Math.min(w / plate.width, h / plate.height);
-				rect(ctx, 0, 0, w, h, "#141832");
-				ctx.imageSmoothingEnabled = false;
+				const captionHeight = page.text.trim() ? h * rotaryCaptionFraction : 0;
+				const plateHeight = h - captionHeight;
+				const factor = Math.min(w / plate.width, plateHeight / plate.height);
+				rect(ctx, 0, 0, w, h, page.palette[0]);
+				// A smaller raster must sample every row of the instrument labels.
+				// The final pixel grid still scales up with nearest-neighbour sampling.
+				ctx.imageSmoothingEnabled = factor < 1;
 				ctx.drawImage(
 					plate,
 					Math.round((w - plate.width * factor) / 2),
-					Math.round((h - plate.height * factor) / 2),
+					Math.round((plateHeight - plate.height * factor) / 2),
 					Math.round(plate.width * factor),
 					Math.round(plate.height * factor),
 				);
+				if (captionHeight) {
+					heading(
+						ctx,
+						page.text,
+						w / 2,
+						plateHeight + captionHeight / 2,
+						w * 0.9,
+						captionHeight * 0.82,
+						unit * 0.048,
+						page.palette[1],
+						page.style === "pixel" ? "Pixel" : "Jakarta800",
+						true,
+					);
+				}
 			} else if (
 				page.topic === "sea" &&
 				page.style === "cinema" &&
@@ -343,6 +364,9 @@ export function studioPainter(createCanvas) {
 					pixel = page.style === "pixel";
 				const family = pixel ? "Pixel" : type ? "Jakarta800" : "Displaynormal";
 				scenery(ctx, page, t, w, h);
+				if (!captions) {
+					return;
+				}
 				const title = page.text || String(page.order + 1).padStart(2, "0");
 				const y = (type ? 0.5 : 0.8) * h + (1 - entry) * unit * 0.08;
 				if (!type) {

@@ -1,9 +1,8 @@
 import { chamber, centre, wall, fraction } from "../../agent/engine/rotary/geometry.mjs";
 import { clamp, tau, path, rect, seededRandom as noise } from "./drawing.mjs";
-import { studio } from "./studio.mjs";
-const W = 270,
-	H = 480,
-	palette = studio.colors;
+import { rotaryPlateSize, studio } from "./studio.mjs";
+const { width: W, height: H } = rotaryPlateSize;
+const palette = studio.colors;
 const q = (v) => Math.sign(v) * Math.pow(Math.abs(v), 0.77);
 export function makeRotaryPlate(createCanvas, fr) {
 	const paper = createCanvas(W, H),

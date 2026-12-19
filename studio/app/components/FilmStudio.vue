@@ -1,13 +1,14 @@
 <script setup>
 import { ref, shallowRef, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { useRuntimeConfig } from "#app";
-import { useFilm, thumbnail } from "../composables/useFilm.js";
+import { useFilm, filmstrip } from "../composables/useFilm.js";
 import { useProject, examples, photoTypes } from "../composables/useProject.js";
 import { studio, fps, dimensions, draftFilm } from "@lab/domain/studio.mjs";
-import { createRenderer } from "@lab/browser/studio-render.mjs";
 const source = useRuntimeConfig().public.source;
 const {
 	project,
+	composition,
+	projectRevision,
 	example,
 	tab,
 	brief,
@@ -43,11 +44,12 @@ const {
 	status,
 	error,
 	pause,
+	resumeEditing,
 	seek,
 	toggle,
 	render,
 	cancel,
-} = useFilm(project, photos, backend);
+} = useFilm({ project, composition, photos, backend });
 const projectInput = ref(null),
 	originals = ref(null),
 	photoInput = ref(null);
@@ -109,15 +111,6 @@ function addSelected(event, restore = false) {
 	add(event.target.files, restore);
 	event.target.value = "";
 }
-function paintPhoto(canvas, photo) {
-	if (!canvas) {
-		return;
-	}
-	const scale = Math.max(canvas.width / photo.width, canvas.height / photo.height);
-	const w = photo.width * scale,
-		h = photo.height * scale;
-	canvas.getContext("2d").drawImage(photo, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-}
 function startReading(value) {
 	reading.value = value;
 	if (value) {
@@ -129,10 +122,7 @@ onMounted(async () => {
 	await document.fonts.ready;
 	presets.value = examples.map((item) => {
 		const sample = draftFilm({ ...item, aspect: studio.exampleAspect });
-		sample.shots[0].studio.text = " ";
-		const renderer = createRenderer(sample, [], "cpu", true);
-		const src = thumbnail(renderer, Math.floor(fps * 0.55));
-		renderer.close();
+		const [{ src }] = filmstrip({ ...sample, shots: sample.shots.slice(0, 1) }, []);
 		return { ...item, src };
 	});
 });
@@ -143,7 +133,7 @@ watch(loading, (value) => {
 	}
 });
 watch(
-	[encoding, result],
+	encoding,
 	() => {
 		expanded.value = false;
 		window.scrollTo(0, 0);
@@ -169,7 +159,7 @@ watch(
 				<small v-if="example">Example</small>
 			</div>
 			<div class="actions line">
-				<a id="studio-link" class="line" href="/lab.html"
+				<a id="studio-link" class="line" href="/lab.html" target="_blank" rel="noopener"
 					>Render lab <UIcon name="i-lucide-arrow-up-right"
 				/></a>
 				<ToolButton
@@ -265,7 +255,7 @@ watch(
 							v-model="brief"
 							rows="4"
 							:maxlength="studio.maxBriefLength"
-							placeholder="By the Sea&#10;The tide pulls back&#10;The light lingers&#10;Night falls"
+							placeholder="By the Sea&#10;The tide pulls back&#10;The light lingers&#10;Under the stars"
 						/>
 						<div class="line hint">
 							<span>One line per scene</span
@@ -315,13 +305,8 @@ watch(
 						JPEG, PNG, WebP or AVIF. Choose Photo collage for a moving album. Add captions in Story.
 					</p>
 					<div id="pictures">
-						<div v-for="(photo, i) in photos" :key="i" class="thumb">
-							<canvas
-								:ref="(node) => paintPhoto(node, photo.bitmap)"
-								:aria-label="photo.name"
-								width="200"
-								height="144"
-							/>
+						<div v-for="(photo, i) in photos" :key="photo.name" class="thumb">
+							<PhotoThumbnail :photo="photo" />
 							<ToolButton
 								v-if="i"
 								:text="'Move left photo ' + (i + 1)"
@@ -337,7 +322,7 @@ watch(
 					</div>
 				</fieldset>
 				<fieldset v-show="tab === 'Reference'" :disabled="loading || encoding">
-					<MatchVideo @apply="setReference" @reading="startReading" />
+					<MatchVideo :key="projectRevision" @apply="setReference" @reading="startReading" />
 				</fieldset>
 				<div v-if="reference" class="line match">
 					<span
@@ -408,9 +393,11 @@ watch(
 			<footer class="privacy">
 				<div class="line"><UIcon name="i-lucide-shield-check" />Files stay on this device</div>
 				<div class="line">
-					<a :href="source">GitHub</a
-					><a :href="source + '#host-studio-on-cloudflare'">Host your own</a
-					><a href="/licenses.txt">Licences</a><a href="/lab.html" class="mobile-lab">Render lab</a>
+					<a :href="source" target="_blank" rel="noopener">GitHub</a
+					><a :href="source + '#host-studio-on-cloudflare'" target="_blank" rel="noopener"
+						>Host your own</a
+					><a href="/licenses.txt" target="_blank" rel="noopener">Licences</a
+					><a href="/lab.html" target="_blank" rel="noopener" class="mobile-lab">Render lab</a>
 				</div>
 			</footer>
 		</aside>
@@ -443,7 +430,7 @@ watch(
 					controls
 					playsinline
 					aria-label="Finished film"
-					@timeupdate="frame = Math.min(frames - 1, Math.floor($event.target.currentTime * fps))"
+					@timeupdate="frame = Math.min(frames - 1, Math.round($event.target.currentTime * fps))"
 				/>
 			</div>
 			<div v-if="status" id="state" role="status">
@@ -456,7 +443,7 @@ watch(
 					color="neutral"
 					variant="ghost"
 					icon="i-lucide-arrow-left"
-					@click="seek(0)"
+					@click="resumeEditing"
 					>Edit</UButton
 				>
 				<div id="links" class="line">

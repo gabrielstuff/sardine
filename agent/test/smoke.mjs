@@ -2,12 +2,16 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { cloudConnection, connect } from "../client.mjs";
+import { cli, cloudConnection, connect } from "../client.mjs";
 import { saveVoice } from "../jobs.mjs";
 import { localBackend } from "../local.mjs";
 import { sampleRate } from "../domain/composition.mjs";
 
 await mkdir("out", { recursive: true });
+for (const args of [["--help"], ["render", "-h"], ["mcp", "--help"]]) {
+	const help = execFileSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+	assert.ok(JSON.parse(help).commands.some((command) => command.startsWith("render ")));
+}
 const directory = await mkdtemp("out/mcp-");
 process.env.SARDINE_HOME = join(directory, "private");
 const remote = process.argv[2]

@@ -1,5 +1,8 @@
 import settings from "../../sardine.config.json" with { type: "json" };
-import { studio, closestAspect } from "./studio.mjs";
+import { studio, closestAspect, validAspect } from "./studio.mjs";
+
+// Older projects rounded detected cuts to five decimal places.
+const minimumInterval = studio.minShotSeconds - 0.00001;
 
 export function mediaURL(value) {
 	let target;
@@ -138,11 +141,11 @@ export function readEdit(samples, duration, width, height) {
 			const baseline = recent[Math.floor(recent.length / 2)] ?? 0;
 			if (
 				delta > Math.max(14, baseline * 2.7) &&
-				at - (cuts.at(-1) ?? 0) >= studio.minShotSeconds - 1e-6 &&
-				duration - at >= studio.minShotSeconds - 1e-6 &&
+				at - (cuts.at(-1) ?? 0) >= minimumInterval &&
+				duration - at >= minimumInterval &&
 				cuts.length < settings.agent.maxShots - 1
 			) {
-				cuts.push(+at.toFixed(5));
+				cuts.push(at);
 				transitions[transitionAt(samples, index)]++;
 			}
 		}
@@ -176,9 +179,9 @@ export function parseEdit(input) {
 		!Array.isArray(cuts) ||
 		cuts.length >= settings.agent.maxShots ||
 		[...cuts, duration].some(
-			(at, i) => !Number.isFinite(at) || at - (cuts[i - 1] ?? 0) < studio.minShotSeconds - 1e-6,
+			(at, i) => !Number.isFinite(at) || at - (cuts[i - 1] ?? 0) < minimumInterval,
 		) ||
-		!Object.hasOwn(studio.formats, aspect) ||
+		!validAspect(aspect) ||
 		(look !== undefined && !studio.looks.includes(look)) ||
 		!["cut", "slide", "fade"].includes(transition) ||
 		!Number.isFinite(motion) ||

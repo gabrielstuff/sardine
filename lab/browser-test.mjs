@@ -1,5 +1,5 @@
-import { unzipSync } from "fflate";
-import { archiveName, siteFiles, siteDirectory } from "../scripts/studio-site.mjs";
+import { verifyStudioArchive } from "../scripts/package-studio.mjs";
+import { siteDirectory } from "../scripts/studio-site.mjs";
 import { checkStudio } from "./studio-browser-test.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -11,15 +11,7 @@ const allSizes = process.argv.includes("--all-sizes");
 const supplied = process.argv.slice(2).find((arg) => arg !== "--all-sizes");
 const target = supplied ? "out/hosted" : "out/browser";
 await mkdir(target, { recursive: true });
-async function localPackage() {
-	const entries = unzipSync(await readFile(siteDirectory + "/" + archiveName));
-	assert.deepEqual(Object.keys(entries).sort(), [...siteFiles(siteDirectory)].sort());
-	for (const [name, data] of Object.entries(entries)) {
-		assert.deepEqual(Buffer.from(data), await readFile(siteDirectory + "/" + name), name);
-	}
-	return entries;
-}
-const entries = supplied ? null : await localPackage();
+const entries = supplied ? null : verifyStudioArchive(siteDirectory);
 const server = createServer((req, res) => {
 	const route = req.url.split("?")[0].slice(1);
 	const name = route === "lab" ? "lab.html" : route || "index.html";
@@ -57,50 +49,84 @@ const browser = await chromium.launch({
 	headless: true,
 });
 try {
-	const page = await browser.newPage({
+	const editor = await browser.newPage({
 		viewport: { width: 1280, height: 910 },
 		acceptDownloads: true,
 	});
 	const errors = [],
 		network = [];
-	page.on("pageerror", (error) => errors.push(String(error)));
-	page.on("request", (r) => {
+	editor.on("pageerror", (error) => errors.push(String(error)));
+	editor.context().on("request", (r) => {
 		if (r.url().startsWith("http")) {
 			network.push([r.method(), r.url()]);
 		}
 	});
-	const response = await page.goto(url);
-	await page.locator("#make").waitFor();
-	assert.match(await page.locator("#make").innerText(), /Export MP4/);
-	await page.locator("#film-info").waitFor();
-	await page.screenshot({ path: target + "/studio.png", animations: "disabled" });
+	const response = await editor.goto(url);
+	await editor.locator("#make").waitFor();
+	assert.match(await editor.locator("#make").innerText(), /Export MP4/);
+	await editor.locator("#film-info").waitFor();
+	await editor.screenshot({ path: target + "/studio.png", animations: "disabled" });
 	assert.deepEqual(
 		network.filter(([, resource]) => new URL(resource).origin !== new URL(url).origin),
 		[],
 		"Studio must load without external requests",
 	);
-	await page.locator("#make").click();
-	const savedVideo = page.locator("#links a").first();
+	await editor.locator("#make").click();
+	const savedVideo = editor.locator("#links a").first();
 	await savedVideo.waitFor({ timeout: 60_000 });
-	await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
-	const saving = page.waitForEvent("download");
+	await editor.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+	const downloads = editor.locator("#links a");
+	const sources = () => downloads.evaluateAll((links) => links.map((link) => link.href));
+	const original = await sources();
+	assert.equal(original.length, 2);
+	await editor.locator("#sequence button").nth(2).click();
+	assert.equal(
+		await editor.locator("#sequence button").nth(2).getAttribute("aria-current"),
+		"true",
+	);
+	const cursor = editor.locator("#cursor");
+	await cursor.fill(String(fps * 2));
+	await editor.waitForFunction(() => {
+		const video = document.querySelector("video");
+		return video?.paused && !video.seeking && Math.abs(video.currentTime - 2) < 0.01;
+	});
+	assert.deepEqual(await sources(), original);
+	const saving = editor.waitForEvent("download");
 	await savedVideo.click();
 	const example = await saving;
 	await example.saveAs(target + "/example.mp4");
 	assert.ok((await readFile(target + "/example.mp4")).byteLength > 1000);
-	await page.locator("#back").click();
-	await page.getByLabel("Play preview").click();
-	await page.waitForFunction(() => Number(document.querySelector("#cursor").value) > 3);
-	await page.getByLabel("Pause preview").click();
-	await page.locator("#sequence button").nth(2).click();
-	assert.equal(await page.locator("#sequence button").nth(2).getAttribute("aria-current"), "true");
-	await page.getByLabel("Expand preview", { exact: true }).click();
-	await page.keyboard.press("Escape");
-	await page.locator(".presets button").last().click();
-	await page.locator("#backend").selectOption("cpu");
-	await page.locator("#cursor").fill("0");
-	assert.equal(await page.locator("#sequence button").first().getAttribute("aria-current"), "true");
-	await page.locator("#studio-link").click();
+	await editor.locator("#back").click();
+	assert.equal(await cursor.inputValue(), String(fps * 2));
+	assert.equal(await downloads.count(), 0);
+	await editor.getByLabel("Play preview").click();
+	await editor.getByLabel("Mute soundtrack").click();
+	await editor.waitForFunction(
+		(start) => Number(document.querySelector("#cursor").value) > start,
+		fps * 2 + 3,
+	);
+	await editor.getByLabel("Enable soundtrack").click();
+	await editor.getByLabel("Pause preview").click();
+	assert.ok(Number(await cursor.inputValue()) > fps * 2);
+	await editor.locator("#sequence button").nth(2).click();
+	assert.equal(
+		await editor.locator("#sequence button").nth(2).getAttribute("aria-current"),
+		"true",
+	);
+	await editor.getByLabel("Expand preview", { exact: true }).click();
+	await editor.keyboard.press("Escape");
+	await editor.locator(".presets button").last().click();
+	await editor.locator("#backend").selectOption("cpu");
+	await editor.locator("#cursor").fill("0");
+	assert.equal(
+		await editor.locator("#sequence button").first().getAttribute("aria-current"),
+		"true",
+	);
+	const openingLab = editor.context().waitForEvent("page");
+	await editor.locator("#studio-link").click();
+	const page = await openingLab;
+	page.on("pageerror", (error) => errors.push(String(error)));
+	assert.equal(await editor.locator("#backend").inputValue(), "cpu", "Preserve the open project");
 	assert.equal(response.status(), 200);
 	await page.waitForSelector("li button");
 	assert.equal(await page.locator("li button").count(), films.length);

@@ -55,7 +55,7 @@ The ZIP contains the built Nuxt 5 alpha frontend. [Workers Static Assets](https:
 
 ### With source code and the Cloudflare CLI
 
-From the repository root, use Node 26 and npm. The first deployment command builds a site, prepares the same ZIP and runs a dry run. It does not publish or push Git changes.
+From the repository root, use Node 26 and npm. Both `npm run deploy` and `npm run studio:deploy` build the site, prepare the same ZIP and run a preview. Publication requires `--publish`, a Worker name and a profile. Neither command pushes Git changes.
 
 ```sh
 npm ci
@@ -130,7 +130,7 @@ npm run release -- --dry-run
 npm run release
 ```
 
-Install the root, lab and agent dependencies first. Start Docker. Run the checks below and commit your changes on a branch. The release command checks the three existing Workers against the expected subdomain, checks for the two private TOKEN bindings and prepares the builds. The dry run stops here.
+Install the root, lab and agent dependencies first. Start Docker. Run the checks below and commit your changes on a branch. The release command verifies the three existing Worker addresses and the two private TOKEN bindings. It runs `npm run check` and the test suite before preparing the builds. The dry run stops here.
 
 The full command pushes the current branch to the same branch on `origin`, verifies its commit and deploys the prepared builds. It updates the agent, private measurement service and public browser lab. It leaves the separate clip importer alone. A regular `git push` has no deployment side effects. If a deployment fails after the push, fix the problem and rerun the command. Each service deploys independently.
 

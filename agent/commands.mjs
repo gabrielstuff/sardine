@@ -124,6 +124,17 @@ async function render(remote, path, options) {
 	}
 }
 export async function run(args) {
+	if (!args.length || args[0] === "help" || args.includes("--help") || args.includes("-h")) {
+		print({
+			commands: [
+				"init [--local | --cloud --max-usd 0.02] [--claude | --no-register]",
+				"mcp",
+				"voice file.wav [--cloud]",
+				"render recipe.json [--local | --cloud --max-usd 0.02] [--output film.mp4]",
+			],
+		});
+		return;
+	}
 	const {
 		values: options,
 		positionals: [command, path],
@@ -140,6 +151,9 @@ export async function run(args) {
 		},
 	});
 	if (command === "voice") {
+		if (!path) {
+			throw new Error("Provide a WAV file path.");
+		}
 		const wav = await readFile(path);
 		if (options.cloud) {
 			const result = await cloudConnection().fetch("/voice", { method: "PUT", body: wav });
@@ -169,12 +183,5 @@ export async function run(args) {
 		}
 		return;
 	}
-	print({
-		commands: [
-			"init [--claude | --no-register]",
-			"mcp",
-			"voice file.wav [--cloud]",
-			"render recipe.json [--local | --cloud --max-usd 0.02] [--output film.mp4]",
-		],
-	});
+	throw new Error("Unknown command. Run sardine --help.");
 }

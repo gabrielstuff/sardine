@@ -1,6 +1,5 @@
 import { frameAt, pixelGrid } from "../domain/studio.mjs";
 import { gradeCPU } from "../domain/pixel.mjs";
-import { studioScore } from "../domain/studio-score.mjs";
 import { studioPainter } from "../domain/studio-painter.mjs";
 import { openPixelShader } from "./pixel-shader.mjs";
 
@@ -11,11 +10,17 @@ function canvas(w, h) {
 	return result;
 }
 const paint = studioPainter(canvas);
-export function createRenderer(movie, images, backend = "auto", preview = false) {
+export function createPreview(movie, images, maxSide = 1280) {
+	return createRenderer(movie, images, "cpu", maxSide);
+}
+function createRenderer(movie, images, backend, maxSide) {
 	const { width, height, fps } = movie;
+	const preview = maxSide !== undefined;
 	const pixel = movie.shots[0].studio.style === "pixel";
-	const grid = pixelGrid(width, height);
-	const ratio = preview ? Math.min(1, 1280 / Math.max(width, height)) : 1;
+	const rotary =
+		pixel && !images?.length && movie.shots.find((shot) => shot.studio.topic === "rotary");
+	const grid = pixelGrid(width, height, rotary?.studio);
+	const ratio = preview ? Math.min(1, maxSide / Math.max(width, height)) : 1;
 	const source = pixel
 		? canvas(grid.width, grid.height)
 		: canvas(Math.round(width * ratio), Math.round(height * ratio));
@@ -42,9 +47,9 @@ export function createRenderer(movie, images, backend = "auto", preview = false)
 	if (pixel && !gpu && !preview) {
 		output = canvas(width, height);
 	}
-	function draw(frame) {
+	function draw(frame, options) {
 		const { shot, index, frames: count } = frameAt(movie, frame);
-		paint(source, shot, index, count, fps, images);
+		paint(source, shot, index, count, fps, images, options);
 		if (pixel) {
 			const bytes = context.getImageData(0, 0, source.width, source.height);
 			if (gpu) {
@@ -74,7 +79,7 @@ export function createRenderer(movie, images, backend = "auto", preview = false)
 		},
 	};
 }
-export async function exportMovie(movie, images, backend, onProgress, signal) {
+export async function exportMovie({ movie, images, backend, audio }, onProgress, signal) {
 	const renderer = createRenderer(movie, images, backend);
 	try {
 		const { encodeFrames } = await import("./encode-mp4.mjs");
@@ -82,7 +87,7 @@ export async function exportMovie(movie, images, backend, onProgress, signal) {
 			{
 				...renderer,
 				filmId: "studio",
-				audio: movie.music ? studioScore(movie, renderer.frames) : null,
+				audio,
 			},
 			onProgress,
 			signal,

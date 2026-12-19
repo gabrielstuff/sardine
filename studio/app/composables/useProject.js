@@ -2,7 +2,10 @@ import { ref, shallowRef, computed, onUnmounted } from "vue";
 import { readProject, projectPhotos } from "@lab/domain/project.mjs";
 import { studio } from "@lab/domain/studio.mjs";
 import { decodePhotos } from "@lab/browser/decode-photos.mjs";
-import { projectFile } from "./useFilm.js";
+
+export function projectFile(plan) {
+	return new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" });
+}
 
 export const examples = [
 	{ name: "Coast", brief: "By the Sea", look: "auto" },
@@ -21,29 +24,52 @@ export function useProject() {
 		backend = ref("auto");
 	const photos = shallowRef([]),
 		reference = shallowRef(null),
+		manualSettings = shallowRef(null),
+		projectRevision = ref(0),
 		pending = shallowRef(null);
 	const loading = ref(false),
 		notice = ref(""),
 		fileError = ref(""),
 		tab = ref("Story");
 	const example = computed(() => !brief.value.trim() && !photos.value.length && !reference.value);
-	const project = computed(() => ({
+	const composition = computed(() => ({
 		brief: example.value ? examples[0].brief : brief.value.trim(),
 		seconds: seconds.value,
 		look: look.value,
 		aspect: aspect.value,
 		uhd: size.value === "uhd",
-		sound: sound.value,
-		photos: photos.value.map((item) => item.name),
 		photoCount: photos.value.length,
 		reference: reference.value,
 	}));
+	const project = computed(() => ({
+		...composition.value,
+		sound: sound.value,
+		photos: photos.value.map((item) => item.name),
+		...(manualSettings.value && { manualSettings: manualSettings.value }),
+	}));
 	function setReference(edit) {
-		reference.value = edit;
 		if (edit) {
+			// Replacing a reference keeps the original manual settings.
+			if (!manualSettings.value) {
+				const duration = seconds.value;
+				manualSettings.value = {
+					aspect: aspect.value,
+					seconds:
+						Number.isFinite(duration) && duration >= 1 && duration <= studio.maxSeconds
+							? duration
+							: studio.defaultSeconds,
+				};
+			}
 			aspect.value = edit.aspect;
+			seconds.value = Number(edit.duration.toFixed(2));
+		} else if (manualSettings.value) {
+			if (aspect.value === reference.value.aspect) {
+				aspect.value = manualSettings.value.aspect;
+			}
+			seconds.value = manualSettings.value.seconds;
+			manualSettings.value = null;
 		}
-		seconds.value = edit ? Number(edit.duration.toFixed(2)) : studio.defaultSeconds;
+		reference.value = edit;
 	}
 	function save() {
 		const a = document.createElement("a");
@@ -68,10 +94,12 @@ export function useProject() {
 		size.value = plan.uhd ? "uhd" : "hd";
 		sound.value = plan.sound;
 		reference.value = plan.reference;
+		manualSettings.value = plan.manualSettings ?? null;
 		aspect.value = plan.aspect;
 		seconds.value = plan.seconds;
 		tab.value = images.length ? "Photos" : "Story";
 		pending.value = null;
+		projectRevision.value++;
 	}
 	async function load(task) {
 		if (loading.value) {
@@ -114,8 +142,17 @@ export function useProject() {
 			return;
 		}
 		void load(async () => {
-			if (!originals && photos.value.length + selected.length > studio.maxPhotos) {
-				throw Error("Select up to " + studio.maxPhotos + " photos.");
+			if (!originals) {
+				if (photos.value.length + selected.length > studio.maxPhotos) {
+					throw Error("Select up to " + studio.maxPhotos + " photos.");
+				}
+				const names = new Set(photos.value.map((photo) => photo.name));
+				for (const { name } of selected) {
+					if (names.has(name)) {
+						throw Error("Each photo needs a unique filename. Rename " + name + " and try again.");
+					}
+					names.add(name);
+				}
 			}
 			const input = originals ? projectPhotos(pending.value.photos, selected) : selected;
 			const added = await decodePhotos(input, (n, count) => {
@@ -140,6 +177,8 @@ export function useProject() {
 	}
 	return {
 		project,
+		composition,
+		projectRevision,
 		example,
 		tab,
 		brief,

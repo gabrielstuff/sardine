@@ -352,7 +352,7 @@ export function compose(input) {
 	}
 	const seen = new Set();
 	let totalFrames = 0;
-	const shots = recipe.shots.map((shot) => {
+	const shots = recipe.shots.map((shot, order) => {
 		if (seen.has(shot.id)) {
 			throw new Error("Duplicate shot ID " + shot.id);
 		}
@@ -451,6 +451,12 @@ export function compose(input) {
 			if ((layer.type === "text") !== Boolean(layer.text)) {
 				throw new Error("Only text layers require text");
 			}
+		}
+		// Editing the length or order of a shot also changes later pages.
+		if (shot.studio) {
+			shot.studio.startFrame = totalFrames;
+			shot.studio.order = order;
+			shot.studio.count = recipe.shots.length;
 		}
 		totalFrames += frames;
 		return shot;
@@ -559,21 +565,32 @@ export function inspect(movie, repair = false) {
 		const shot = structuredClone(original);
 		const flag = (code, message, fixed = false) =>
 			issues.push({ shot: shot.id, code, message, fixed });
-		const background = shot.background ?? theme.background;
+		const palette = shot.studio?.palette;
+		const background = palette?.[0] ?? shot.background ?? theme.background;
 		if (!shot.scene) {
-			for (const [key, threshold] of [
-				["ink", 4.5],
-				["accent", 3],
+			for (const [key, index, threshold] of [
+				["ink", 1, 4.5],
+				["accent", 2, 3],
 			]) {
-				if (contrast(background, shot[key] ?? theme[key]) < threshold) {
+				if (shot.studio?.topic === "rotary" && (key === "accent" || !shot.studio.text)) {
+					continue;
+				}
+				if (contrast(background, palette?.[index] ?? shot[key] ?? theme[key]) < threshold) {
 					if (repair) {
-						shot[key] = readable(background);
+						if (palette) {
+							palette[index] = readable(background);
+						} else {
+							shot[key] = readable(background);
+						}
 					}
 					flag("contrast", key + " contrast below " + threshold, repair);
 				}
 			}
 		}
-		const words = [shot.title, shot.body, shot.caption].filter(Boolean).join(" ").trim();
+		const words = [shot.title, shot.body, shot.caption, shot.studio?.text]
+			.filter(Boolean)
+			.join(" ")
+			.trim();
 		if (words && words.split(/\s+/).length > shot.seconds * 4) {
 			flag("pace", "Allow more reading time");
 		}

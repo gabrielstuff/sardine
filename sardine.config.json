@@ -108,7 +108,7 @@
 		"agentWorker": "sardine-agents"
 	},
 	"agent": {
-		"revision": "studio-11",
+		"revision": "studio-12",
 		"crf": { "default": 18, "rotary": 21 },
 		"maxShots": 48,
 		"maxSeconds": 180,

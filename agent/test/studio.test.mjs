@@ -1,10 +1,18 @@
 import { studioPainter } from "../../lab/domain/studio-painter.mjs";
 import { createCanvas } from "../engine/canvas.mjs";
 import { expect, it } from "vitest";
-import { compose, frameCount, sampleRate } from "../domain/composition.mjs";
+import { compose, frameCount, inspect, sampleRate } from "../domain/composition.mjs";
 import { preview } from "../engine/picture.mjs";
 import { audioTrack } from "../engine/render.mjs";
-import { draftFilm, fps, frameAt, pixelGrid, studio } from "../../lab/domain/studio.mjs";
+import {
+	draftFilm,
+	fps,
+	frameAt,
+	pixelGrid,
+	rotaryCaptionFraction,
+	rotaryPlateSize,
+	studio,
+} from "../../lab/domain/studio.mjs";
 import { hasPixelGrid, mediaURL, parseEdit, readEdit } from "../../lab/domain/edit.mjs";
 import { gradeCPU } from "../../lab/domain/pixel.mjs";
 
@@ -12,14 +20,28 @@ it.each(Object.entries(studio.formats))(
 	"keeps the %s aspect and whole pixels at both sizes",
 	(aspect, [w, h]) => {
 		for (const factor of [1, 2]) {
-			const film = compose(draftFilm({ brief: "Wankel", aspect, uhd: factor === 2 }));
+			const film = compose(draftFilm({ brief: "Wankel\nCompression", aspect, uhd: factor === 2 }));
 			expect([film.width, film.height]).toEqual([w * factor, h * factor]);
-			const grid = pixelGrid(film.width, film.height);
+			const grid = pixelGrid(film.width, film.height, film.shots[0].studio);
 			expect(grid.scale).toBeGreaterThan(1);
 			expect([grid.width, grid.height].every(Number.isInteger)).toBe(true);
+			expect(grid.width).toBeGreaterThanOrEqual(rotaryPlateSize.width);
+			expect(grid.height * (1 - rotaryCaptionFraction)).toBeGreaterThanOrEqual(
+				rotaryPlateSize.height,
+			);
 		}
 	},
 );
+it("uses the original grid for other subjects and full-screen portrait cutaways", () => {
+	const sea = draftFilm({ brief: "Ocean", look: "pixel" });
+	expect(pixelGrid(1920, 1080, sea.shots[0].studio)).toEqual({ width: 480, height: 270, scale: 4 });
+	const rotary = draftFilm({ brief: "Wankel" });
+	expect(pixelGrid(1080, 1920, rotary.shots[0].studio)).toEqual({
+		width: 270,
+		height: 480,
+		scale: 4,
+	});
+});
 it("maps detected cuts to exact frame positions and preserves duration", () => {
 	const samples = Array.from({ length: 24 }, (_, i) => ({
 		at: i / 6,
@@ -66,12 +88,63 @@ it("illustrates a French sentence and reveals arbitrary words", () => {
 	const sea = draftFilm({ brief: "Crée une vidéo sur la mer" });
 	expect(sea.shots[0].studio).toMatchObject({ language: "fr", text: "la mer", topic: "sea" });
 	expect(sea.shots[1].studio.text).not.toBe("la mer");
+	expect(sea.shots.every((shot) => shot.studio.topic === "sea")).toBe(true);
 	expect(draftFilm({ brief: "Time to go home" }).shots.map((s) => s.studio.text)).toEqual([
 		"Time",
 		"Time to",
 		"Time to go",
 		"Time to go home",
 	]);
+});
+it("keeps explicit captions in order without looping the script", () => {
+	const brief = "First\nLast";
+	const film = draftFilm({ brief, seconds: 12 });
+	expect(film.shots.map((shot) => [shot.studio.text, shot.seconds])).toEqual([
+		["First", 6],
+		["Last", 6],
+	]);
+	const extraCut = draftFilm({ brief, reference: { duration: 12, cuts: [2, 5] } });
+	expect(extraCut.shots.map((shot) => shot.studio.text)).toEqual(["First", "Last", "Last"]);
+});
+it("keeps the rotary cutaway continuous after edits and draws scripted captions", () => {
+	const draft = draftFilm({ brief: "Wankel", seconds: 12 });
+	const original = compose(draft);
+	draft.shots[0].seconds = 4;
+	draft.shots.splice(1, 1);
+	const edited = compose(draft);
+	expect(edited.shots[1].studio).toMatchObject({ startFrame: 120, order: 1, count: 3 });
+	expect(draft.shots[1].studio.startFrame).toBe(180);
+	expect(preview(edited, 120).data).toEqual(preview(original, 120).data);
+
+	const scripted = compose(draftFilm({ brief: "Wankel\nPhase two", seconds: 4 }));
+	const before = preview(scripted, 90);
+	scripted.shots[1].studio.text = "Compression";
+	expect(preview(scripted, 90).data).not.toEqual(before.data);
+});
+it("checks reading pace and repairs the Studio palette without mutating the draft", () => {
+	const movie = compose(draftFilm({ brief: "One two three four five", seconds: 1 }));
+	const black = ["#000000", "#000000", "#000000"];
+	movie.shots[0].studio.palette = [...black];
+	const result = inspect(movie, true);
+	expect(result.issues.map((issue) => issue.code)).toEqual(["contrast", "contrast", "pace"]);
+	expect(movie.shots[0].studio.palette).toEqual(black);
+	const repaired = compose(result.movie);
+	expect(inspect(repaired).issues.map((issue) => issue.code)).toEqual(["pace"]);
+	expect(preview(repaired, 20).data).not.toEqual(preview(movie, 20).data);
+});
+it("paints transparent photos independently of previous frames", () => {
+	const paint = studioPainter(createCanvas);
+	const shot = draftFilm({ photoCount: 1 }).shots[0];
+	const canvas = createCanvas(32, 48);
+	const transparent = createCanvas(8, 8);
+	const ctx = canvas.getContext("2d");
+	paint(canvas, shot, 1, 90, fps, [transparent]);
+	const clean = ctx.getImageData(0, 0, 1, 1).data;
+	expect(clean[3]).toBe(255);
+	ctx.fillStyle = "#ff0000";
+	ctx.fillRect(0, 0, 32, 48);
+	paint(canvas, shot, 1, 90, fps, [transparent]);
+	expect(ctx.getImageData(0, 0, 1, 1).data).toEqual(clean);
 });
 it("allows only HTTPS or local video links without credentials", () => {
 	for (const source of [

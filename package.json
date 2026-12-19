@@ -15,7 +15,7 @@
 		"importer:dev": "cd renderer && vp dev",
 		"build": "cf build",
 		"importer:build": "cd renderer && vp build",
-		"deploy": "cf deploy",
+		"deploy": "npm run studio:deploy --",
 		"importer:deploy": "npm run importer:build && cd renderer && cf deploy --prebuilt",
 		"release": "node scripts/release.mjs",
 		"check": "(cd renderer && cf workers types) && (cd lab && cf workers types) && (cd agent && cf workers types) && vp check && tsc -p lab/tsconfig.json --noEmit",

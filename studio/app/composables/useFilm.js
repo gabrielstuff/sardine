@@ -1,23 +1,33 @@
 import { computed, ref, shallowRef, onMounted, onUnmounted, watch } from "vue";
 import { draftFilm, fps, sampleRate } from "@lab/domain/studio.mjs";
 import { studioScore } from "@lab/domain/studio-score.mjs";
-import { createRenderer, exportMovie } from "@lab/browser/studio-render.mjs";
+import { createPreview, exportMovie } from "@lab/browser/studio-render.mjs";
+import { projectFile } from "./useProject.js";
 
-export function thumbnail(renderer, frame) {
-	renderer.draw(frame);
-	const surface = document.createElement("canvas");
-	surface.width = 240;
-	surface.height = Math.round((surface.width * renderer.canvas.height) / renderer.canvas.width);
-	surface.getContext("2d").drawImage(renderer.canvas, 0, 0, surface.width, surface.height);
-	return surface.toDataURL("image/jpeg", 0.86);
+// Render small, caption-free stills. The timeline crops each image to its clip width.
+export function filmstrip(film, images) {
+	const renderer = createPreview(film, images, 240);
+	try {
+		return film.shots.map(({ studio, seconds }) => {
+			const start = studio.startFrame;
+			const length = Math.round(seconds * fps);
+			const sample = start + Math.min(Math.floor(length / 2), Math.floor(fps * 0.55));
+			renderer.draw(sample, { captions: false });
+			const src = renderer.canvas.toDataURL("image/jpeg", 0.86);
+			return { start, length, sample, title: studio.text, src };
+		});
+	} finally {
+		renderer.close();
+	}
 }
 
-export function useFilm(project, photos, backend) {
+export function useFilm({ project, composition, photos, backend }) {
 	const canvas = ref(null),
 		player = ref(null);
 	const movie = shallowRef(null),
 		scenes = shallowRef([]),
-		score = shallowRef(null);
+		soundtrack = shallowRef(null);
+	const score = computed(() => (project.value.sound ? soundtrack.value : null));
 	const frame = ref(0),
 		frames = ref(0),
 		playing = ref(false),
@@ -50,10 +60,20 @@ export function useFilm(project, photos, backend) {
 		}
 		status.value = "";
 	}
-	function seek(index) {
-		pause();
+	function resumeEditing() {
 		edit();
-		draw(Math.max(0, Math.min(frames.value - 1, index)));
+		draw(frame.value);
+	}
+	function seek(index) {
+		const target = Math.max(0, Math.min(frames.value - 1, index));
+		if (player.value) {
+			player.value.pause();
+			player.value.currentTime = target / fps;
+			frame.value = target;
+			return;
+		}
+		pause();
+		draw(target);
 	}
 	const now = () => (track ? audio.currentTime : performance.now() / 1000);
 	function toggle() {
@@ -100,21 +120,14 @@ export function useFilm(project, photos, backend) {
 		frames.value = 0;
 		frame.value = 0;
 		try {
-			const film = draftFilm(project.value);
-			if (!project.value.sound) {
-				film.music = 0;
-			}
-			preview = createRenderer(film, images(), "cpu", true);
+			const film = draftFilm(composition.value);
+			const bitmaps = images();
+			preview = createPreview(film, bitmaps);
 			const { width, height } = preview.canvas;
 			Object.assign(canvas.value, { width, height });
 			canvas.value.style.imageRendering = preview.pixel ? "pixelated" : "auto";
 			frames.value = preview.frames;
-			scenes.value = film.shots.map(({ studio, seconds }) => {
-				const start = studio.startFrame;
-				const length = Math.round(seconds * fps);
-				const sample = start + Math.min(Math.floor(length / 2), Math.floor(fps * 0.55));
-				return { start, length, sample, title: studio.text, src: thumbnail(preview, sample) };
-			});
+			scenes.value = filmstrip(film, bitmaps);
 			movie.value = film;
 			draw(0);
 		} catch (error_) {
@@ -128,8 +141,19 @@ export function useFilm(project, photos, backend) {
 			: null,
 	);
 	watch(rhythm, (value) => {
-		score.value = value ? studioScore(movie.value, frames.value) : null;
+		soundtrack.value = value ? studioScore(movie.value, frames.value) : null;
 	});
+	watch(backend, resumeEditing);
+	watch(
+		() => project.value.sound,
+		() => {
+			resumeEditing();
+			if (playing.value) {
+				pause();
+				toggle();
+			}
+		},
+	);
 	function cancel() {
 		controller?.abort();
 	}
@@ -139,8 +163,8 @@ export function useFilm(project, photos, backend) {
 		}
 		pause();
 		edit();
-		const film = movie.value;
 		const options = project.value;
+		const film = options.sound ? movie.value : { ...movie.value, music: 0 };
 		controller = new AbortController();
 		encoding.value = true;
 		status.value = "Checking your encoder…";
@@ -150,9 +174,7 @@ export function useFilm(project, photos, backend) {
 				backend: engine,
 				report,
 			} = await exportMovie(
-				film,
-				images(),
-				backend.value,
+				{ movie: film, images: images(), backend: backend.value, audio: score.value },
 				(index) => {
 					draw(index);
 					status.value = "Rendering frame " + (index + 1) + " of " + frames.value;
@@ -201,7 +223,7 @@ export function useFilm(project, photos, backend) {
 		);
 		if (canvas.value) {
 			rebuild();
-			unwatch = watch([project, photos, backend], rebuild);
+			unwatch = watch([composition, photos], rebuild);
 		}
 	});
 	onUnmounted(() => {
@@ -227,12 +249,9 @@ export function useFilm(project, photos, backend) {
 		error,
 		pause,
 		seek,
+		resumeEditing,
 		toggle,
 		render,
 		cancel,
 	};
-}
-
-export function projectFile(plan) {
-	return new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" });
 }

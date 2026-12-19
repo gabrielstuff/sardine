@@ -2,8 +2,11 @@ import { coastPalette } from "./coast.mjs";
 import settings from "../../sardine.config.json" with { type: "json" };
 export const studio = settings.studio;
 export const { framesPerSecond: fps, audioSampleRate: sampleRate } = settings.media;
+export function validAspect(aspect) {
+	return typeof aspect === "string" && Object.hasOwn(studio.formats, aspect);
+}
 export function dimensions(aspect, uhd = false) {
-	if (!Object.hasOwn(studio.formats, aspect)) {
+	if (!validAspect(aspect)) {
 		throw Error("Choose a supported aspect ratio.");
 	}
 	const [w, h] = studio.formats[aspect],
@@ -19,8 +22,20 @@ export function closestAspect(width, height) {
 		return difference(aspect) < difference(best) ? aspect : best;
 	});
 }
-export function pixelGrid(width, height) {
-	let scale = Math.max(1, Math.round(Math.min(width, height) / 270));
+export const rotaryPlateSize = { width: 270, height: 480 };
+export const rotaryCaptionFraction = 0.1;
+export function pixelGrid(width, height, page) {
+	let scale = Math.round(Math.min(width, height) / 270);
+	if (page?.topic === "rotary") {
+		// Keep every instrument pixel, including on landscape screens.
+		const available = page.text.trim() ? height * (1 - rotaryCaptionFraction) : height;
+		scale = Math.min(
+			scale,
+			Math.floor(width / rotaryPlateSize.width),
+			Math.floor(available / rotaryPlateSize.height),
+		);
+	}
+	scale = Math.max(1, scale);
 	while (width % scale || height % scale) {
 		scale--;
 	}
@@ -106,6 +121,7 @@ export function draftFilm({
 	}
 	const total = Math.round((reference?.duration ?? seconds) * fps);
 	const lines = captions(brief);
+	const scripted = lines.length > 1;
 	const subject = illustration(brief);
 	const preference = look === "auto" ? (reference?.look ?? look) : look;
 	const style =
@@ -124,7 +140,7 @@ export function draftFilm({
 	);
 	const count = Math.min(
 		capacity,
-		Math.max(photoCount, lines.length, Math.round(total / fps / 3), 1),
+		Math.max(photoCount, scripted ? lines.length : Math.round(total / fps / 3), 1),
 	);
 	const marks =
 		reference?.cuts ?? Array.from({ length: count - 1 }, (_, i) => ((i + 1) * total) / fps / count);
@@ -180,27 +196,33 @@ export function draftFilm({
 		}
 	}
 	const sampleScenes = ["sea", "mountain", "city"];
+	const sample = !lines.length && !photoCount;
+	// A single rotary prompt uses the explanatory captions on the plate.
+	const usePlateCaptions = !photoCount && !scripted && subject === "rotary";
 	return {
 		title,
 		...dimensions(aspect, uhd),
 		fps,
 		music: 0.38,
 		shots: bounds.slice(1).map((end, i) => {
-			const text = lines[i] ?? (photoCount ? "" : lines.length ? lines[i % lines.length] : "");
-			const scene = illustration(text);
-			const topic =
-				!lines.length && !photoCount
-					? sampleScenes[i % sampleScenes.length]
-					: scene === "type"
-						? subject
-						: scene;
+			// A reference can have more cuts than the script. Keep the final
+			// caption in place instead of restarting the script.
+			const text = sample
+				? String(i + 1).padStart(2, "0")
+				: (lines[i] ?? (photoCount ? "" : lines.at(-1)));
+			const scene = scripted ? illustration(text) : subject;
+			const topic = sample
+				? sampleScenes[i % sampleScenes.length]
+				: scene === "type"
+					? subject
+					: scene;
 			const [base, paper, accent] = themes[topic];
 			const palette = reference?.palette ?? [base, paper, accent];
 			return {
 				id: "scene-" + (i + 1),
 				seconds: (end - bounds[i]) / fps,
 				studio: {
-					text: text || (!photoCount && !lines.length ? String(i + 1).padStart(2, "0") : ""),
+					text: usePlateCaptions ? "" : text,
 					topic,
 					style,
 					palette,

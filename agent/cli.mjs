@@ -3,7 +3,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { createServer } from "./tools.mjs";
 import { localBackend } from "./local.mjs";
 
-if (process.argv[2] === "mcp") {
+if (process.argv[2] === "mcp" && process.argv.length === 3) {
 	await createServer(localBackend()).connect(new StdioServerTransport());
 } else {
 	const { run } = await import("./commands.mjs");

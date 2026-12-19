@@ -603,23 +603,23 @@ textarea:focus-visible {
 }
 #sequence {
 	display: flex;
-	gap: 4px;
 }
 #sequence button {
+	/* Keep clip boundaries proportional to frame counts, including short cuts. */
+	--inset: min(2px, 5%);
 	height: clamp(52px, 7.8vh, 80px);
 	min-width: 0;
 	position: relative;
 	isolation: isolate;
 	overflow: hidden;
-	border-radius: 6px;
-	background: #111;
 }
 #sequence img {
 	position: absolute;
-	width: 100%;
+	width: calc(100% - 2 * var(--inset));
 	height: 100%;
 	object-fit: cover;
-	inset: 0;
+	inset: 0 var(--inset);
+	border-radius: 6px;
 	opacity: 0.82;
 }
 #sequence button[aria-current="true"] img,
@@ -629,9 +629,9 @@ textarea:focus-visible {
 #sequence button[aria-current="true"]:after {
 	content: "";
 	position: absolute;
-	inset: 0;
+	inset: 0 var(--inset);
 	border: 2px solid var(--ui-primary);
-	border-radius: inherit;
+	border-radius: 6px;
 }
 #sequence span {
 	position: absolute;
@@ -645,6 +645,7 @@ textarea:focus-visible {
 }
 .needle {
 	position: absolute;
+	transform: translateX(-50%);
 	top: 0;
 	bottom: -4px;
 	width: 2px;
@@ -777,9 +778,6 @@ textarea:focus-visible {
 	}
 	.timeline #sequence button {
 		height: 48px;
-	}
-	.timeline #sequence {
-		gap: 3px;
 	}
 	.timeline .audio-track canvas {
 		height: 16px;

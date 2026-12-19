@@ -1,4 +1,4 @@
-import { draftFilm, studio } from "./studio.mjs";
+import { draftFilm, studio, validAspect } from "./studio.mjs";
 import { parseEdit } from "./edit.mjs";
 
 // Rebuild from validated settings. Never execute or fetch anything from a project.
@@ -8,7 +8,7 @@ export function readProject(value) {
 		typeof brief !== "string" ||
 		brief.length > studio.maxBriefLength ||
 		!Number.isFinite(seconds) ||
-		!Object.hasOwn(studio.formats, aspect) ||
+		!validAspect(aspect) ||
 		!studio.looks.includes(look) ||
 		typeof uhd !== "boolean" ||
 		typeof sound !== "boolean" ||
@@ -29,6 +29,18 @@ export function readProject(value) {
 		photos,
 		photoCount,
 	};
+	if (project.reference && value.manualSettings !== undefined) {
+		const { aspect: manualAspect, seconds: manualSeconds } = value.manualSettings ?? {};
+		if (
+			!validAspect(manualAspect) ||
+			!Number.isFinite(manualSeconds) ||
+			manualSeconds < 1 ||
+			manualSeconds > studio.maxSeconds
+		) {
+			throw Error("Check the saved aspect ratio and duration.");
+		}
+		project.manualSettings = { aspect: manualAspect, seconds: manualSeconds };
+	}
 	draftFilm(project);
 	return project;
 }

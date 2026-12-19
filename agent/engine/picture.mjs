@@ -113,7 +113,7 @@ export function drawFrame(canvas, source, index, count, fps) {
 		drawLayers(canvas, source, index, count, fps);
 		return;
 	}
-	const { width, height } = pixelGrid(canvas.width, canvas.height);
+	const { width, height } = pixelGrid(canvas.width, canvas.height, source.studio);
 	let small = grids.get(canvas);
 	if (!small || small.width !== width || small.height !== height) {
 		small = createCanvas(width, height);

@@ -1,8 +1,9 @@
+import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { zipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
 import { siteFiles, archiveName, bundleFiles } from "./studio-site.mjs";
 
 const read = (name) => readFileSync(name, "utf8");
@@ -52,6 +53,8 @@ export function writeLicenses(siteDirectory) {
 		read("LICENSE"),
 		"Geist",
 		read("node_modules/@fontsource-variable/geist/LICENSE"),
+		"Lucide and Feather icons · https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+		read("studio/licenses/lucide.txt"),
 		"Nuxt",
 		read("node_modules/nuxt/LICENSE"),
 		"Nuxt UI",
@@ -92,4 +95,13 @@ export function packageStudio(siteDirectory) {
 	const zip = zipSync(assets, { level: 9, mtime: new Date(2000, 0, 1) });
 	writeFileSync(file(archiveName), zip);
 	process.stdout.write("Cloudflare upload ready · " + file(archiveName) + "\n");
+}
+
+export function verifyStudioArchive(directory) {
+	const entries = unzipSync(readFileSync(join(directory, archiveName)));
+	assert.deepEqual(new Set(Object.keys(entries)), new Set(siteFiles(directory)));
+	for (const [name, data] of Object.entries(entries)) {
+		assert.ok(readFileSync(join(directory, name)).equals(data), "Unexpected ZIP content: " + name);
+	}
+	return entries;
 }

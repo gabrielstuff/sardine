@@ -78,7 +78,13 @@ function release(args) {
 			throw new Error("Missing TOKEN binding for " + name);
 		}
 	}
-	execFileSync("npm", ["run", "studio:check-build"], { stdio: "inherit" });
+	for (const command of [
+		["run", "check"],
+		["test", "--", "--run"],
+		["run", "studio:check-build"],
+	]) {
+		execFileSync("npm", command, { stdio: "inherit" });
+	}
 	const builds = new Map([
 		[agentWorker, "agent"],
 		[labWorker, "lab"],

@@ -11,9 +11,13 @@ const file = ref(null),
 	message = ref(""),
 	social = ref(false);
 const inspection = shallowRef(null);
-function apply(edit) {
+function clearFeedback() {
 	social.value = false;
 	message.value = "";
+	reply.value = "";
+}
+function apply(edit) {
+	clearFeedback();
 	emit("apply", edit);
 }
 function cancel() {
@@ -31,7 +35,7 @@ async function analyse(source) {
 	emit("reading", true);
 	const controller = new AbortController();
 	inspection.value = controller;
-	social.value = false;
+	clearFeedback();
 	message.value = "Reading video…";
 	try {
 		const plan = await inspectVideo(source, controller.signal, (now, total) => {
@@ -88,6 +92,7 @@ function useReply() {
 				type="url"
 				autocomplete="off"
 				placeholder="https://…/film.mp4"
+				@input="clearFeedback"
 				@keydown.enter="analyse(url)"
 			/><UButton id="read-url" :disabled="!url" @click="analyse(url)">Analyse</UButton>
 		</div>

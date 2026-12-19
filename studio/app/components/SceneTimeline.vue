@@ -77,7 +77,7 @@ watchEffect(
 			<div class="audio-track" v-if="score">
 				<canvas ref="waveform" aria-label="Soundtrack waveform" width="1600" height="50" />
 			</div>
-			<div class="needle" :style="{ left: (100 * frame) / Math.max(1, frames - 1) + '%' }" />
+			<div class="needle" :style="{ left: (100 * frame) / frames + '%' }" />
 		</div>
 	</section>
 </template>

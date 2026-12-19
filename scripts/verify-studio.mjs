@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { deployment } from "./deployment-settings.mjs";
+import { verifyStudioArchive } from "./package-studio.mjs";
 import { archiveName, siteDirectory, siteFiles } from "./studio-site.mjs";
 
 // A button deployment must publish only Studio and require no server resources.
@@ -16,9 +17,9 @@ assert.deepEqual(JSON.parse(readFileSync(join(worker, "worker.config.json"), "ut
 	compatibilityDate: deployment.compatibilityDate,
 });
 
-const files = [...siteFiles(siteDirectory), archiveName].sort();
-assert.deepEqual([...siteFiles(assets), archiveName].sort(), files);
-for (const name of files) {
+const files = Object.keys(verifyStudioArchive(siteDirectory));
+assert.deepEqual(new Set(siteFiles(assets)), new Set(files));
+for (const name of [...files, archiveName]) {
 	assert.ok(
 		readFileSync(join(assets, name)).equals(readFileSync(join(siteDirectory, name))),
 		"Unexpected file content in the Cloudflare build: " + name,
