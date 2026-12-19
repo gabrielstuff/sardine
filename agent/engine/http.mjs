@@ -1,7 +1,10 @@
 import { createServer } from "node:http";
 import { encodeChunk, assemble } from "./render.mjs";
 import { preview, storyboard } from "./picture.mjs";
+import { maxVisualBytes, readVisualRequest } from "./photos.mjs";
 import { limits, sampleRate } from "../domain/composition.mjs";
+
+const maxAssemblyBytes = limits.maxOutputBytes + sampleRate * 2 * limits.maxSeconds + 500_000;
 
 async function execute(path, bytes) {
 	if (path === "/assemble") {
@@ -14,13 +17,14 @@ async function execute(path, bytes) {
 		const voice = voiceLength ? bytes.subarray(offset, offset + voiceLength) : undefined;
 		return assemble(movie, [bytes.subarray(offset + voiceLength)], voice);
 	}
-	const input = JSON.parse(bytes.toString());
 	if (path === "/chunk") {
-		return encodeChunk(input);
+		return encodeChunk(await readVisualRequest(bytes));
 	}
 	if (path === "/image") {
-		const { movie, frame, other } = input;
-		return JSON.stringify(frame === undefined ? storyboard(movie, other) : preview(movie, frame));
+		const { movie, frame, other, photos } = await readVisualRequest(bytes);
+		return JSON.stringify(
+			frame === undefined ? storyboard(movie, other, photos) : preview(movie, frame, photos),
+		);
 	}
 	throw new Error("Unsupported task");
 }
@@ -32,9 +36,10 @@ async function handle(request, response) {
 	try {
 		const parts = [];
 		let total = 0;
+		const maxBytes = request.url === "/assemble" ? maxAssemblyBytes : maxVisualBytes;
 		for await (const part of request) {
 			total += part.length;
-			if (total > limits.maxOutputBytes + sampleRate * 2 * limits.maxSeconds + 500_000) {
+			if (total > maxBytes) {
 				throw new Error("Payload too large");
 			}
 			parts.push(part);

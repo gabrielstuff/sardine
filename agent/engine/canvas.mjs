@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 // Load only the pinned faces. Host font substitutions can change line breaks.
 const previous = process.env.DISABLE_SYSTEM_FONTS_LOAD;
 process.env.DISABLE_SYSTEM_FONTS_LOAD = "1";
-const { createCanvas, GlobalFonts, Path2D } = await import("@napi-rs/canvas");
+const { createCanvas, GlobalFonts, loadImage, Path2D } = await import("@napi-rs/canvas");
 if (previous === undefined) {
 	delete process.env.DISABLE_SYSTEM_FONTS_LOAD;
 } else {
@@ -32,4 +32,4 @@ const pixelFile = "@fontsource/press-start-2p/files/press-start-2p-latin-400-nor
 if (!GlobalFonts.registerFromPath(fileURLToPath(import.meta.resolve(pixelFile)), "Pixel")) {
 	throw new Error("Missing pixel font");
 }
-export { createCanvas, Path2D };
+export { createCanvas, loadImage, Path2D };

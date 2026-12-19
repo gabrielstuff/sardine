@@ -12,6 +12,7 @@ import {
 } from "./domain/composition.mjs";
 import { estimate, dispatchBudget } from "./domain/cost.mjs";
 import { readVoice } from "./domain/voice.mjs";
+import { photoPath } from "./domain/photos.mjs";
 
 const chunkPath = (key) => "chunks/" + key + ".h264";
 export const voicePath = (key) => "voices/" + key + ".wav";
@@ -27,6 +28,11 @@ export async function saveVoice(store, wav) {
 }
 export async function saveMovie(store, input) {
 	const movie = compose(input);
+	for (const id of new Set(movie.photoIds)) {
+		if (!(await store.has(photoPath(id)))) {
+			throw Error("Upload every photo to this server before creating the collage.");
+		}
+	}
 	if (movie.voice) {
 		const pcm = readVoice(await store.read(voicePath(movie.voice)));
 		if (pcm.byteLength > (frameCount(movie) * sampleRate * 2) / movie.fps) {

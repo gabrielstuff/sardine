@@ -22,6 +22,14 @@ export function closestAspect(width, height) {
 		return difference(aspect) < difference(best) ? aspect : best;
 	});
 }
+// The chunk planner and both renderers must agree on which photos a page uses.
+export function photoSlots({ order, style }, photoCount) {
+	const first = order % photoCount;
+	if (style === "collage" && photoCount > 1 && order % 3 !== 0) {
+		return [first, (first + 1) % photoCount];
+	}
+	return [first];
+}
 export const rotaryPlateSize = { width: 270, height: 480 };
 export const rotaryCaptionFraction = 0.1;
 export function pixelGrid(width, height, page) {

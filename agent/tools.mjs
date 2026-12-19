@@ -8,6 +8,8 @@ import {
 	frameCount,
 	inspect,
 	limits,
+	photoIds,
+	visiblePhotoIds,
 	recipeSchema,
 	shotChanges,
 	shotId,
@@ -15,6 +17,9 @@ import {
 } from "./domain/composition.mjs";
 import { sceneIds } from "../lab/domain/render-settings.mjs";
 import { saveMovie, getMovie, startJob, quoteJob } from "./jobs.mjs";
+import { savePhoto } from "./domain/photos.mjs";
+import { librarySettings } from "../lab/domain/library.mjs";
+import { itemPattern } from "./domain/library.mjs";
 
 const budget = z
 	.number()
@@ -33,19 +38,21 @@ function changes(before, after) {
 		const next = after.shots.findIndex((shot) => shot.id === id);
 		if (
 			previous !== next ||
-			JSON.stringify(before.shots[previous]) !== JSON.stringify(after.shots[next])
+			JSON.stringify(before.shots[previous]) !== JSON.stringify(after.shots[next]) ||
+			JSON.stringify(visiblePhotoIds(before, before.shots[previous])) !==
+				JSON.stringify(visiblePhotoIds(after, after.shots[next]))
 		) {
 			changed.push(id);
 		}
 	}
 	const fields = Object.keys(recipeSchema.shape).filter(
-		(key) => key !== "shots" && before[key] !== after[key],
+		(key) => key !== "shots" && JSON.stringify(before[key]) !== JSON.stringify(after[key]),
 	);
 	return { changed, fields };
 }
 function content(result) {
 	const { data, mimeType, ...report } = result;
-	const blocks = [{ type: "text", text: JSON.stringify(report) }];
+	const blocks = [{ type: "text", text: JSON.stringify(data ? report : result) }];
 	if (data) {
 		blocks.push({ type: "image", mimeType, data });
 	}
@@ -69,17 +76,67 @@ export function createServer(backend) {
 		);
 	}
 	const imageCost = backend.cloud ? " May start one paid Container. Supply maxUsd." : "";
+	if (backend.library) {
+		tool(
+			"library_list",
+			"List private Studio snapshots. Follow cursor for more.",
+			{ cursor: z.string().max(2048).optional() },
+			({ cursor }) => backend.library.list(cursor),
+		);
+		tool(
+			"library_import",
+			"Copy a Studio project and its photos into the separate persistent agent cache. Returns a movie id for preview, review and render.",
+			{ snapshotId: z.string().regex(itemPattern) },
+			({ snapshotId }) => backend.library.import(snapshotId),
+		);
+		tool(
+			"library_save",
+			"Save a completed Studio photo album, editable photos and MP4 in the private library. No public link is created.",
+			{
+				...project,
+				name: z.string().trim().min(1).max(librarySettings.maxNameLength),
+				days: z
+					.number()
+					.int()
+					.min(1)
+					.max(librarySettings.maxDays)
+					.default(librarySettings.defaultDays),
+			},
+			(args) => backend.library.save(args),
+		);
+	}
 	tool("catalog", "List scene IDs, settings and execution target.", {}, () => ({
 		sceneIds,
 		formats: studio.formats,
 		limits,
+		photos: {
+			maxCount: studio.maxPhotos,
+			maxEdge: studio.maxPhotoEdge,
+			maxBytes: librarySettings.maxPhotoBytes,
+		},
 		backend: backend.cloud ? "cloud" : "local",
 	}));
 	tool(
-		"draft",
-		"Turn a brief into an editable Studio recipe. Give one short sentence per scene. To reproduce a reference, supply its observed timing and palette. No network access or rendering.",
+		"photo",
+		"Import one JPEG, PNG or WebP as raw base64 on this server. Prefer the photo CLI for large files. Returns an immutable ID for draft.photoIds.",
 		{
-			brief: z.string().trim().min(1).max(studio.maxBriefLength),
+			base64: z
+				.string()
+				.min(4)
+				.max(4 * Math.ceil(librarySettings.maxPhotoBytes / 3)),
+		},
+		({ base64 }) =>
+			savePhoto(
+				store,
+				Uint8Array.from(atob(base64), (character) => character.charCodeAt(0)),
+			),
+	);
+	tool(
+		"draft",
+		"Turn a brief or ordered photoIds into a Studio recipe. Give one short sentence per scene. Set look to collage for a photo album. No rendering.",
+		{
+			brief: z.string().trim().max(studio.maxBriefLength).optional(),
+			photoIds: photoIds.optional(),
 			look: z.enum(studio.looks).optional(),
 			aspect: z.enum(Object.keys(studio.formats)).optional(),
 			uhd: z.boolean().optional(),
@@ -100,7 +157,14 @@ export function createServer(backend) {
 				.optional(),
 		},
 		(input) => ({
-			recipe: compose(draftFilm({ ...input, aspect: input.aspect ?? input.reference?.aspect })),
+			recipe: compose({
+				...draftFilm({
+					...input,
+					photoCount: input.photoIds?.length,
+					aspect: input.aspect ?? input.reference?.aspect,
+				}),
+				photoIds: input.photoIds,
+			}),
 		}),
 	);
 	tool(

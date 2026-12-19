@@ -2,6 +2,7 @@ import { z } from "zod";
 import { rotary, validateRotary } from "./rotary.mjs";
 import settings from "../../sardine.config.json" with { type: "json" };
 import { sceneIds } from "../../lab/domain/render-settings.mjs";
+import { photoSlots } from "../../lab/domain/studio.mjs";
 
 export const limits = settings.agent;
 export const { audioSampleRate: sampleRate, framesPerSecond: defaultFps } = settings.media;
@@ -17,6 +18,7 @@ if (
 	throw new Error("Invalid scheduling or review settings");
 }
 export const assetId = z.string().regex(/^[0-9a-f]{64}$/);
+export const photoIds = z.array(assetId).min(1).max(settings.studio.maxPhotos);
 export const shotId = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const ratio = z.number().min(0).max(1);
@@ -301,6 +303,7 @@ export const recipeSchema = z.strictObject({
 	height: dimension.optional(),
 	fps: z.number().int().min(12).max(60).optional(),
 	shots: z.array(shotSchema).min(1).max(limits.maxShots),
+	photoIds: photoIds.optional().describe("Photo IDs in playback order for a Studio album."),
 	music: ratio.optional().describe("Gain from 0 to 1. Zero mutes the score."),
 	voice: assetId.optional().describe("ID of a previously imported mono WAV narration."),
 });
@@ -339,6 +342,14 @@ function validateTiers(data, seconds) {
 }
 export function compose(input) {
 	const recipe = recipeSchema.parse(input);
+	if (recipe.photoIds) {
+		if (!recipe.shots.every((shot) => shot.studio)) {
+			throw new Error("Use only Studio shots in a photo album");
+		}
+		if (recipe.shots.length < recipe.photoIds.length) {
+			throw new Error("Provide at least one Studio shot per photo");
+		}
+	}
 	const {
 		width = limits.defaultWidth,
 		height = limits.defaultHeight,
@@ -486,14 +497,33 @@ export function timeline(movie) {
 export function frameCount(movie) {
 	return timeline(movie).at(-1).end;
 }
+export function frameSegment(movie, index) {
+	const item = timeline(movie).find(({ start, end }) => index >= start && index < end);
+	if (!item) {
+		throw new Error("Frame outside timeline");
+	}
+	return item;
+}
+export function visiblePhotoIds(movie, shot) {
+	if (!movie.photoIds) {
+		return undefined;
+	}
+	const slots = photoSlots(shot.studio, movie.photoIds.length);
+	// Preserve slot numbers for the painter without invalidating unrelated chunks.
+	return movie.photoIds.map((id, index) => (slots.includes(index) ? id : null));
+}
 export function segments(movie) {
 	const output = [];
 	const step = limits.chunkSeconds * movie.fps;
 	for (const { shot, frames } of timeline(movie)) {
+		const photos = visiblePhotoIds(movie, shot);
 		for (let from = 0; from < frames; from += step) {
 			const count = Math.min(step, frames - from);
-			// Only include visible layers. Audio and shot position never affect cached pixels.
+			// Only visible layers and photos contribute to the chunk cache key.
 			const { id, note: _note, layers, ...visual } = shot;
+			if (photos) {
+				visual.photoIds = photos;
+			}
 			const visible = layers?.filter(
 				(layer) =>
 					Math.ceil((layer.start ?? 0) * movie.fps) < from + count &&
@@ -567,7 +597,9 @@ export function inspect(movie, repair = false) {
 			issues.push({ shot: shot.id, code, message, fixed });
 		const palette = shot.studio?.palette;
 		const background = palette?.[0] ?? shot.background ?? theme.background;
-		if (!shot.scene) {
+		// Photos replace the template background and use the album's fixed type colours.
+		const usesPalette = !shot.scene && !movie.photoIds;
+		if (usesPalette) {
 			for (const [key, index, threshold] of [
 				["ink", 1, 4.5],
 				["accent", 2, 3],
@@ -610,7 +642,7 @@ export function inspect(movie, repair = false) {
 					flag("bounds", "Layer " + index + " crosses " + field, repair);
 				}
 			}
-			if (!shot.scene && layer.type === "text" && contrast(layer.color, background) < 4.5) {
+			if (usesPalette && layer.type === "text" && contrast(layer.color, background) < 4.5) {
 				if (repair) {
 					layer.color = readable(background);
 				}

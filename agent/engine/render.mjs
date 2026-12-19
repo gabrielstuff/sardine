@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { limits, frameCount, sampleRate, timeline } from "../domain/composition.mjs";
-import { drawFrame } from "./picture.mjs";
+import { drawFrame, shotPhotos } from "./picture.mjs";
 import { rotaryAudio } from "./rotary/sound.mjs";
 import { midiFrequency } from "../../lab/domain/music.mjs";
 
@@ -58,11 +58,12 @@ async function temporary(work) {
 		await rm(directory, { force: true, recursive: true });
 	}
 }
-export async function encodeChunk({ width, height, fps, part }) {
+export async function encodeChunk({ width, height, fps, part, photos }) {
+	const images = shotPhotos(part.visual.photoIds, photos);
 	const canvas = createCanvas(width, height);
 	async function* frames() {
 		for (let index = part.from; index < part.from + part.count; index++) {
-			drawFrame(canvas, part.visual, index, part.frames, fps);
+			drawFrame(canvas, part.visual, index, part.frames, fps, images);
 			yield Buffer.from(canvas.data());
 		}
 	}

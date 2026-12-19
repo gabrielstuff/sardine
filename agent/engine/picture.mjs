@@ -10,7 +10,14 @@ import { drawRanking } from "./ranking.mjs";
 import { drawPercentages } from "./percentages.mjs";
 import { films, paint, frames as sourceFrames } from "../../lab/films.mjs";
 import { ease, rect, circle, path, gradient } from "../../lab/domain/drawing.mjs";
-import { theme, limits, timeline, inspect } from "../domain/composition.mjs";
+import {
+	theme,
+	limits,
+	timeline,
+	frameSegment,
+	inspect,
+	visiblePhotoIds,
+} from "../domain/composition.mjs";
 
 const catalog = new Map(films.map((film) => [film.id, film]));
 const tau = 2 * Math.PI;
@@ -108,18 +115,37 @@ function graphic(ctx, shot, width, height, phase) {
 }
 const paintStudio = studioPainter(createCanvas);
 const grids = new WeakMap();
-export function drawFrame(canvas, source, index, count, fps) {
+export function shotPhotos(ids, photos) {
+	if (!ids) {
+		return [];
+	}
+	return ids.map((id, index) => {
+		if (id === null) {
+			return null;
+		}
+		const image = photos?.get(id);
+		if (!image) {
+			throw new Error("Missing photo for slot " + (index + 1));
+		}
+		return image;
+	});
+}
+export function drawFrame(canvas, source, index, count, fps, images = []) {
 	if (source.studio?.style !== "pixel" && source.rotary?.style !== "pixel") {
-		drawLayers(canvas, source, index, count, fps);
+		drawLayers(canvas, source, index, count, fps, images);
 		return;
 	}
-	const { width, height } = pixelGrid(canvas.width, canvas.height, source.studio);
+	const { width, height } = pixelGrid(
+		canvas.width,
+		canvas.height,
+		images.length ? undefined : source.studio,
+	);
 	let small = grids.get(canvas);
 	if (!small || small.width !== width || small.height !== height) {
 		small = createCanvas(width, height);
 		grids.set(canvas, small);
 	}
-	drawLayers(small, source, index, count, fps);
+	drawLayers(small, source, index, count, fps, images);
 	const raster = small.getContext("2d"),
 		bytes = raster.getImageData(0, 0, width, height);
 	gradeCPU(
@@ -135,7 +161,7 @@ export function drawFrame(canvas, source, index, count, fps) {
 	ctx.drawImage(small, 0, 0, canvas.width, canvas.height);
 	ctx.restore();
 }
-function drawLayers(canvas, source, index, count, fps) {
+function drawLayers(canvas, source, index, count, fps, images) {
 	const { width: w, height: h } = canvas;
 	const ctx = canvas.getContext("2d");
 	const shot = { ...theme, ...source };
@@ -144,7 +170,7 @@ function drawLayers(canvas, source, index, count, fps) {
 	ctx.save();
 	rect(ctx, 0, 0, w, h, shot.background);
 	if (shot.studio) {
-		paintStudio(canvas, shot, index, count, fps);
+		paintStudio(canvas, shot, index, count, fps, images);
 	} else if (
 		shot.percentages ||
 		shot.ranking ||
@@ -252,19 +278,17 @@ function drawLayers(canvas, source, index, count, fps) {
 	}
 	ctx.restore();
 }
-function snapshot(movie, index, width) {
-	const item = timeline(movie).find((shot) => index >= shot.start && index < shot.end);
-	if (!item) {
-		throw new Error("Frame outside timeline");
-	}
+function snapshot(movie, index, width, photos) {
+	const item = frameSegment(movie, index);
 	const canvas = createCanvas(width, Math.round((width * movie.height) / movie.width));
-	drawFrame(canvas, item.shot, index - item.start, item.frames, movie.fps);
+	const images = shotPhotos(visiblePhotoIds(movie, item.shot), photos);
+	drawFrame(canvas, item.shot, index - item.start, item.frames, movie.fps, images);
 	return canvas;
 }
 function imageResult(canvas) {
 	return { mimeType: "image/jpeg", data: canvas.toBuffer("image/jpeg", 90).toString("base64") };
 }
-export function preview(movie, frame) {
+export function preview(movie, frame, photos) {
 	return {
 		...imageResult(
 			snapshot(
@@ -274,6 +298,7 @@ export function preview(movie, frame) {
 					limits.previewWidth,
 					Math.round((limits.previewWidth * 2 * movie.width) / movie.height),
 				),
+				photos,
 			),
 		),
 		frame,
@@ -290,7 +315,7 @@ function pixels(canvas) {
 function distance(before, after) {
 	return before.reduce((sum, value, i) => sum + Math.abs(value - after[i]), 0) / before.length;
 }
-export function storyboard(movie, other) {
+export function storyboard(movie, other, photos) {
 	const width = Math.min(
 		limits.reviewWidth,
 		Math.round((limits.reviewWidth * 1.8 * movie.width) / movie.height),
@@ -317,7 +342,7 @@ export function storyboard(movie, other) {
 			}
 			const frame =
 				segment.start + Math.floor(segment.frames * (other ? 0.5 : (column + 0.5) / columns));
-			const picture = snapshot(column === 1 && other ? other : movie, frame, width);
+			const picture = snapshot(column === 1 && other ? other : movie, frame, width, photos);
 			const values = pixels(picture);
 			const delta = previous ? Number(distance(previous, values).toFixed(2)) : null;
 			const spread = Math.max(...values) - Math.min(...values);

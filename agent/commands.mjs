@@ -8,6 +8,8 @@ import { cli, cloudConnection, connect } from "./client.mjs";
 import { saveVoice } from "./jobs.mjs";
 import { localBackend } from "./local.mjs";
 import { limits } from "./domain/composition.mjs";
+import { savePhoto, validatePhoto } from "./domain/photos.mjs";
+import { libraryOrigin } from "../lab/domain/library.mjs";
 
 const example = new URL("../examples/pulse.json", import.meta.url);
 function print(data) {
@@ -130,6 +132,8 @@ export async function run(args) {
 				"init [--local | --cloud --max-usd 0.02] [--claude | --no-register]",
 				"mcp",
 				"voice file.wav [--cloud]",
+				"photo file.jpg [--cloud]",
+				"library --studio https://your-studio.example",
 				"render recipe.json [--local | --cloud --max-usd 0.02] [--output film.mp4]",
 			],
 		});
@@ -148,8 +152,47 @@ export async function run(args) {
 			"no-register": { type: "boolean" },
 			"max-usd": { type: "string" },
 			output: { type: "string" },
+			studio: { type: "string" },
 		},
 	});
+	if (command === "library") {
+		if (!options.studio || options.local) {
+			throw Error("Specify --studio with your trusted Studio origin.");
+		}
+		const origin = libraryOrigin(options.studio);
+		const connection = cloudConnection();
+		const response = await connection.fetch("/library/session", {
+			method: "POST",
+			body: JSON.stringify({ origin }),
+		});
+		const { token, expiresAt } = await response.json();
+		process.stdout.write(
+			"Paste this private code in Media library on " +
+				origin +
+				". It expires at " +
+				new Date(expiresAt).toISOString() +
+				".\n" +
+				connection.url.origin +
+				" " +
+				token +
+				"\n",
+		);
+		return;
+	}
+	if (command === "photo") {
+		if (!path || (options.cloud && options.local)) {
+			throw Error("Provide one photo path and select one target.");
+		}
+		const data = await readFile(path);
+		if (options.cloud) {
+			validatePhoto(data);
+			const response = await cloudConnection().fetch("/photos", { method: "PUT", body: data });
+			print(await response.json());
+		} else {
+			print(await savePhoto(localBackend().store, data));
+		}
+		return;
+	}
 	if (command === "voice") {
 		if (!path) {
 			throw new Error("Provide a WAV file path.");

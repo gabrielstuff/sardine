@@ -24,7 +24,11 @@ try {
 	const catalog = await call("catalog");
 	assert.equal(catalog.backend, remote ? "cloud" : "local");
 	const tools = (await client.listTools()).tools.map((tool) => tool.name);
-	assert.equal(tools.length, 13);
+	assert.ok(tools.includes("sardine_photo"));
+	assert.equal(tools.length, remote ? 17 : 14);
+	for (const name of ["list", "import", "save"]) {
+		assert.equal(tools.includes("sardine_library_" + name), Boolean(remote));
+	}
 	const { recipe: draft } = await call("draft", {
 		brief: "A mountain hike. The sun sets.",
 		aspect: "16:9",

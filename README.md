@@ -12,6 +12,7 @@ Sardine is an MIT-licensed toolkit for making short videos. Open Studio in deskt
 | ----------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Make a film             | [Studio](https://sardine-lab.echo-null.workers.dev/)                        | Browser with H.264 encoding. AAC is optional for silent films. |
 | Host your own Studio    | [Deploy Studio](#host-studio-on-cloudflare)                                 | Free Cloudflare account                                        |
+| Work across devices     | [Optional media library](#save-a-project-in-r2)                             | Private Sardine agent with R2                                  |
 | Automate local renders  | [Agent setup](#connect-your-agent)                                          | Node.js and FFmpeg                                             |
 | Run private server jobs | [Private Cloudflare setup](agent/README.md#use-your-own-cloudflare-account) | Workers Paid, R2 and Docker for deployment                     |
 
@@ -27,7 +28,7 @@ Sardine is an MIT-licensed toolkit for making short videos. Open Studio in deskt
 
 Click a scene thumbnail to preview it. Drag the time ruler to move through frames. Press Space to play or pause when the editor has focus. Choose **Aspect ratio**, **Resolution** and **Export MP4**. Click **Save MP4** to download the video. Large exports need more memory. Switch to a smaller size if the encoder fails. Turn off the soundtrack if your browser lacks AAC encoding.
 
-Use **Save project** to keep your work before rendering. **Open project** restores the JSON settings. For a collage, select the original files together when prompted. Sardine matches their names and restores their order. Give different photos unique filenames. Keep the originals and project together. JSON contains text, filenames and edit settings. The browser does not upload your files. Analysing a link contacts its host.
+Use **Save project** to download a JSON file with text, filenames and edit settings. Keep the originals with it. **Open project** asks for the original photos and restores their order by filename. Give each photo a unique name. Local saves and MP4 exports stay on your device. Analysing a link contacts its host.
 
 Studio supports 9:16, 16:9, 4:3, 3:4, 1:1, 4:5, 9:10, 9.5:16 and 10:16, each at two sizes. For UHD choose 3840 × 2160 or 2160 × 3840. An 8-bit film uses a fixed grid and palette. Auto selects a WebGL 2 filter when available and falls back to CPU. The filter does not require a cloud GPU.
 
@@ -72,6 +73,16 @@ npm run studio:deploy -- --profile studio --name my-film-studio --publish
 
 Use the printed HTTPS address to try an export. The command stages only public assets in an isolated folder. It refuses to overwrite a Worker by name. To replace a Studio installation you control, repeat the publish command with `--update-url https://my-film-studio.YOUR-SUBDOMAIN.workers.dev`. An update replaces the active deployment. [Workers static asset requests are free](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). The [optional server renderer](https://developers.cloudflare.com/containers/platform/pricing/) needs Workers Paid. The default `dev`, `build` and `deploy` commands now target Studio. The [clip importer](#run-the-clip-importer-on-cloudflare) has its own commands.
 
+## Save a project in R2
+
+Studio works free without a library. To save across devices, [set up a private agent](agent/README.md#use-your-own-cloudflare-account) with Workers Paid and R2. The Deploy button and ZIP install Studio alone.
+
+1. Select **Library → Copy command** in a Studio you trust. Run the copied command in the project folder with the [agent environment variables](agent/README.md#connect-studio-to-r2) set. Paste the complete code line into **Library code** and select **Connect**. Keep the code private. It grants access to the whole library for one hour.
+2. Set **Project name** and **Keep (days)**. Select **Save snapshot** to upload settings, filenames and resized photo copies. Export first to include the MP4 (up to 95 MB). The default retention period is 30 days.
+3. Connect on another device and select **Open** to replace the current project. **Preview** plays a saved MP4. **Share MP4** lets anyone with the link download it for up to 24 hours. Select **Revoke link** to stop access.
+
+Snapshot deletion and expiry leave separate agent copies intact. See [retention and access](agent/README.md#retention-and-access).
+
 ## Connect your agent
 
 Install Node 26, FFmpeg with libx264, and ffprobe. Run these commands **inside this checkout**. The project supplies its own CLI.
@@ -83,7 +94,7 @@ npx --offline sardine init --local
 
 This renders [The beat between frames](examples/pulse.json), links the [Sardine skill](.agents/skills/sardine/SKILL.md) and registers the local MCP server with Codex or Claude Code when available. Start a fresh agent session. Try “Use Sardine to make a nine-second explanation of the beat. Review the storyboard, then render locally.” Add `--no-register` to test without changing your agent settings.
 
-The [agent guide](agent/README.md) covers the thirteen tools, narration, edits, private Cloudflare deployment, estimated spend and test results. A local render requires no account.
+The [agent guide](agent/README.md) covers MCP tools, [photo collages](agent/README.md#make-a-photo-collage), narration, edits, private Cloudflare deployment, estimated spend and test results. A local render requires no account.
 
 ## Render your first Short
 
@@ -107,6 +118,7 @@ Edit [sardine.config.json](sardine.config.json) for public settings. Keep secret
 | Section      | Purpose                                                                                                |
 | ------------ | ------------------------------------------------------------------------------------------------------ |
 | `studio`     | Aspect ratios, default duration, input limits, sampling rate and pixel palette                         |
+| `library`    | Photo and video upload limits, access code lifetime, retention and sharing                             |
 | `media`      | Frame rate and audio sample rate. Each frame must contain a whole number of samples.                   |
 | `portrait`   | Ordered scene IDs, section duration, output widths, preview width and keyframe interval                |
 | `landscape`  | Movie limits, encoder dimensions, cache revision and title palettes. The first palette is the default. |

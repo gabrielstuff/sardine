@@ -19,6 +19,7 @@ export default defineConfig({
 		exports: {
 			Encoder: exports.durableObject({ storage: "sqlite", container: machine }),
 			RenderJob: exports.durableObject({ storage: "sqlite" }),
+			LibraryItem: exports.durableObject({ storage: "sqlite" }),
 		},
 	},
 });

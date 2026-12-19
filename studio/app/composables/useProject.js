@@ -87,6 +87,7 @@ export function useProject() {
 	onUnmounted(clearPhotos);
 	function restore(plan, images) {
 		clearPhotos();
+		fileError.value = "";
 		photos.value = images;
 		brief.value = plan.brief;
 		look.value = plan.look;
@@ -100,6 +101,12 @@ export function useProject() {
 		tab.value = images.length ? "Photos" : "Story";
 		pending.value = null;
 		projectRevision.value++;
+	}
+	async function restoreSnapshot({ project: plan, files }, progress) {
+		const images = await decodePhotos(projectPhotos(plan.photos, files), (n, count) => {
+			progress("Decoding photo " + n + " of " + count);
+		});
+		restore(plan, images);
 	}
 	async function load(task) {
 		if (loading.value) {
@@ -195,6 +202,7 @@ export function useProject() {
 		notice,
 		fileError,
 		setReference,
+		restoreSnapshot,
 		save,
 		open,
 		add,

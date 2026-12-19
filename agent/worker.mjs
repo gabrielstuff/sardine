@@ -5,6 +5,14 @@ import { limits, sampleRate } from "./domain/composition.mjs";
 import { dispatchBudget } from "./domain/cost.mjs";
 import { readVoice } from "./domain/voice.mjs";
 import { publicStatus, runJob, saveVoice, voicePath } from "./jobs.mjs";
+import { photoInputs, photoPath, savePhoto } from "./domain/photos.mjs";
+import { librarySettings } from "../lab/domain/library.mjs";
+import { issueSession } from "./domain/library.mjs";
+import { libraryRequest } from "./library-http.mjs";
+import { agentLibrary } from "./library-agent.mjs";
+export { LibraryItem } from "./library-item.mjs";
+
+const itemFor = (id) => exports.LibraryItem.getByName(id);
 
 function mediaStore(bucket) {
 	async function object(key) {
@@ -40,6 +48,7 @@ function cloudBackend(env) {
 	return {
 		cloud: true,
 		store,
+		library: agentLibrary(env.MEDIA, store, itemFor),
 		location: (path) => "/" + path,
 		async image(input, maxUsd) {
 			const budget = dispatchBudget({ missing: 0, projectedComputeUsd: 0 }, maxUsd);
@@ -93,6 +102,40 @@ export class RenderJob extends DurableObject {
 		}
 		await runJob(cloudBackend(this.env), job, save);
 	}
+}
+
+// Stream only the photos used by this operation. The encoder has no bucket credentials.
+function visualStream(store, input) {
+	const ids = photoInputs(input);
+	const header = JSON.stringify(input) + "\n";
+	if (!ids.length) {
+		return header;
+	}
+	const { readable, writable } = new TransformStream();
+	const writer = writable.getWriter();
+	async function supply() {
+		try {
+			await writer.write(new TextEncoder().encode(header));
+			for (const id of ids) {
+				const photo = await store.object(photoPath(id));
+				if (photo.size > librarySettings.maxPhotoBytes) {
+					await photo.body.cancel();
+					throw Error("Photo exceeds the import limit.");
+				}
+				const length = new Uint8Array(4);
+				new DataView(length.buffer).setUint32(0, photo.size);
+				await writer.write(length);
+				for await (const bytes of photo.body) {
+					await writer.write(bytes);
+				}
+			}
+			await writer.close();
+		} catch (error) {
+			await writer.abort(error);
+		}
+	}
+	void supply();
+	return readable;
 }
 
 // Supply a length-prefixed PCM track, followed by ordered Annex B streams.
@@ -172,7 +215,7 @@ export class Encoder extends DurableObject {
 			const body =
 				path === "/assemble"
 					? await assemblyStream(mediaStore(this.env.MEDIA), input)
-					: JSON.stringify(input);
+					: visualStream(mediaStore(this.env.MEDIA), input);
 			const response = await port.fetch("http://encoder" + path, { method: "POST", body, signal });
 			if (!response.ok) {
 				throw new Error("Encoder rejected input " + (await response.text()).slice(0, 300));
@@ -208,10 +251,17 @@ async function authorized(request, env) {
 }
 export default {
 	async fetch(req, env) {
+		const { origin, pathname } = new URL(req.url);
+		if (
+			pathname === "/library" ||
+			pathname.startsWith("/watch/") ||
+			(pathname.startsWith("/library/") && pathname !== "/library/session")
+		) {
+			return libraryRequest(req, env, itemFor);
+		}
 		if (!(await authorized(req, env))) {
 			return new Response(null, { status: 401, headers: { "www-authenticate": "Bearer" } });
 		}
-		const { origin, pathname } = new URL(req.url);
 		if (req.headers.has("origin") && req.headers.get("origin") !== origin) {
 			return new Response(null, { status: 403 });
 		}
@@ -229,6 +279,30 @@ export default {
 			});
 		}
 		const size = Number(req.headers.get("content-length"));
+		if (pathname === "/library/session" && req.method === "POST") {
+			if (!size || size > 4096) {
+				return new Response(null, { status: 413 });
+			}
+			try {
+				return Response.json(await issueSession(env.TOKEN, origin, (await req.json()).origin), {
+					headers: { "cache-control": "private, no-store" },
+				});
+			} catch {
+				return new Response("Check your Studio origin.", { status: 400 });
+			}
+		}
+		if (pathname === "/photos" && req.method === "PUT") {
+			if (!size || size > librarySettings.maxPhotoBytes) {
+				return new Response(null, { status: 413 });
+			}
+			try {
+				return Response.json(
+					await savePhoto(mediaStore(env.MEDIA), new Uint8Array(await req.arrayBuffer())),
+				);
+			} catch {
+				return new Response("Invalid photo", { status: 400 });
+			}
+		}
 		if (pathname === "/voice" && req.method === "PUT") {
 			if (!size || size > limits.maxSeconds * sampleRate * 2 + 65_536) {
 				return new Response(null, { status: 413 });
@@ -247,7 +321,7 @@ export default {
 		if (req.method !== "POST") {
 			return new Response(null, { status: 405, headers: { allow: "POST" } });
 		}
-		if (!size || size > 500_000) {
+		if (!size || size > 4 * Math.ceil(librarySettings.maxPhotoBytes / 3) + 4096) {
 			return new Response(null, { status: 413 });
 		}
 		const transport = new WebStandardStreamableHTTPServerTransport({

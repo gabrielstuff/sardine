@@ -8,6 +8,8 @@ import { readVoice } from "./domain/voice.mjs";
 import { voicePath, localStatusStore, publicStatus } from "./jobs.mjs";
 import { preview, storyboard } from "./engine/picture.mjs";
 import { encodeChunk, assemble } from "./engine/render.mjs";
+import { loadPhotos } from "./engine/photos.mjs";
+import { photoPath } from "./domain/photos.mjs";
 
 export function localBackend(
 	directory = process.env.SARDINE_HOME ?? resolve(homedir(), ".sardine"),
@@ -48,13 +50,19 @@ export function localBackend(
 		},
 	};
 	const status = localStatusStore(store);
+	const images = (input) => loadPhotos(input, (id) => store.read(photoPath(id)));
 	return {
 		cloud: false,
 		store,
 		location,
-		image: ({ movie, frame, other }) =>
-			frame === undefined ? storyboard(movie, other) : preview(movie, frame),
-		chunk: encodeChunk,
+		async image(input) {
+			const { movie, frame, other } = input;
+			const photos = await images(input);
+			return frame === undefined ? storyboard(movie, other, photos) : preview(movie, frame, photos);
+		},
+		async chunk(input) {
+			return encodeChunk({ ...input, photos: await images(input) });
+		},
 		async assemble(movie, keys) {
 			async function* chunks() {
 				for (const key of keys) {

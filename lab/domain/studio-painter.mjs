@@ -1,7 +1,7 @@
 import { coast, coastPalette } from "./coast.mjs";
 import { rect, circle, ease, seededRandom as random, tau } from "./drawing.mjs";
 import { makeRotaryPlate } from "./rotary-plate.mjs";
-import { rotaryCaptionFraction } from "./studio.mjs";
+import { photoSlots, rotaryCaptionFraction } from "./studio.mjs";
 const paper = "#fbf4df",
 	ink = "#0d222b";
 function label(ctx, s, x, y, size, color, align = "left", font = "Jakarta800", width = Infinity) {
@@ -90,11 +90,11 @@ function album(ctx, images, page, t, w, h, entrance) {
 		portrait = w < h,
 		short = Math.min(w, h),
 		wide = w / h > 1.3;
-	const image = (offset) => images[(order + offset + images.length) % images.length];
+	const [first, second] = photoSlots(page, images.length);
 	const pan = 0.5 + (order % 2 ? 1 : -1) * (t - 0.5) * motion * 0.68;
 	const id = String(order + 1).padStart(2, "0");
-	const next = String(((order + 1) % images.length) + 1).padStart(2, "0");
-	if (style === "collage" && images.length >= 2 && order % 3 === 1) {
+	if (second !== undefined && order % 3 === 1) {
+		const next = String(second + 1).padStart(2, "0");
 		rect(ctx, 0, 0, w, h, paper);
 		for (let i = 0; i < 1400; i++) {
 			const s = short * (0.0007 + random(i) * 0.002);
@@ -106,7 +106,7 @@ function album(ctx, images, page, t, w, h, entrance) {
 		if (vertical) {
 			print(
 				ctx,
-				image(1),
+				images[second],
 				w * 0.61,
 				h * 0.334 + dy,
 				w * 0.605,
@@ -118,7 +118,7 @@ function album(ctx, images, page, t, w, h, entrance) {
 			);
 			print(
 				ctx,
-				image(0),
+				images[first],
 				w * 0.37,
 				h * 0.536 - dy,
 				w * 0.606,
@@ -131,7 +131,7 @@ function album(ctx, images, page, t, w, h, entrance) {
 		} else {
 			print(
 				ctx,
-				image(1),
+				images[second],
 				w * 0.694,
 				h * 0.447 + dy,
 				w * 0.403,
@@ -143,7 +143,7 @@ function album(ctx, images, page, t, w, h, entrance) {
 			);
 			print(
 				ctx,
-				image(0),
+				images[first],
 				w * 0.308,
 				h * 0.442 - dy,
 				w * 0.44,
@@ -178,21 +178,21 @@ function album(ctx, images, page, t, w, h, entrance) {
 		);
 		return;
 	}
-	if (style === "collage" && images.length >= 2 && order % 3 === 2) {
+	if (second !== undefined) {
 		const seam = Math.round((portrait ? h : w) * (0.535 + 0.04 * t)),
 			gap = Math.round(short * 0.009);
 		rect(ctx, 0, 0, w, h, paper);
 		if (portrait) {
-			cover(ctx, image(1), 0, 0, w, seam - gap, pan, 1.07);
-			cover(ctx, image(0), 0, seam, w, h - seam, 1 - pan, 1.08);
+			cover(ctx, images[second], 0, 0, w, seam - gap, pan, 1.07);
+			cover(ctx, images[first], 0, seam, w, h - seam, 1 - pan, 1.08);
 		} else {
-			cover(ctx, image(0), 0, 0, seam - gap, h, pan, 1.07);
-			cover(ctx, image(1), seam, 0, w - seam, h, 1 - pan, 1.08);
+			cover(ctx, images[first], 0, 0, seam - gap, h, pan, 1.07);
+			cover(ctx, images[second], seam, 0, w - seam, h, 1 - pan, 1.08);
 		}
 	} else {
 		// Transparent photos must not retain pixels from an earlier frame.
 		rect(ctx, 0, 0, w, h, paper);
-		cover(ctx, image(0), 0, 0, w, h, pan, 1.02 + motion * t * 0.17);
+		cover(ctx, images[first], 0, 0, w, h, pan, 1.02 + motion * t * 0.17);
 	}
 	if (!text) {
 		return;

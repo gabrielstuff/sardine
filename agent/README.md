@@ -1,6 +1,6 @@
 # Sardine for agents
 
-Sardine runs the same composition code and tools over [MCP standard input and output or Streamable HTTP](https://modelcontextprotocol.io/specification/latest/basic/transports). Choose one server for a project. A local ID refers to files under `~/.sardine` or `SARDINE_HOME`. A Cloudflare ID refers to that deployment's private R2 bucket. Keep the recipe and original narration for transfer between servers.
+Sardine uses [MCP standard input and output or Streamable HTTP](https://modelcontextprotocol.io/specification/latest/basic/transports). Choose one server for a project. Local rendering needs no Cloudflare account. A local ID refers to files under `~/.sardine` or `SARDINE_HOME`. A Cloudflare ID refers to that deployment's private R2 bucket. Keep the recipe, photos and narration for transfer between servers.
 
 ## First run
 
@@ -35,7 +35,30 @@ Send this example to `sardine_draft`. Pass the returned `recipe` to `sardine_val
 }
 ```
 
-The [Studio](../README.md#make-a-film-without-installing-anything) browser reads accessible video links or local files. The MCP tool takes observations only. Choose `auto`, `cinema`, `collage`, `pixel` or `type`. For a photo collage, export in Studio with the photos attached. The JSON file alone cannot reproduce those images. A cloud job still has a 40 MB output limit.
+The [Studio](../README.md#make-a-film-without-installing-anything) browser reads accessible video links or local files. For an MCP reference, supply observations. Choose `auto`, `cinema`, `collage`, `pixel` or `type`.
+
+## Make a photo collage
+
+Import each photo on the server that will render the film. The CLI uses local storage by default. For the private agent, add `--cloud` to each command. The agent stores the supplied bytes, including any embedded metadata. Remove sensitive metadata before uploading.
+
+```sh
+npx --offline sardine photo harbour.jpg
+npx --offline sardine photo sunset.webp
+```
+
+Use up to 16 still JPEG, PNG or WebP files, each at most 3 MB and 2,560 pixels per edge. Replace both values in `photoIds` with the returned IDs, in order. Send this input to `sardine_draft`.
+
+```json
+{
+	"photoIds": ["HARBOUR_ID", "SUNSET_ID"],
+	"brief": "The harbour\nLast light",
+	"look": "collage",
+	"aspect": "9:16",
+	"seconds": 6
+}
+```
+
+Pass the returned recipe to `sardine_validate` and `sardine_create`. Use the movie ID for the storyboard and render. For a CLI export, save the inner recipe as `album.json` and run `npx --offline sardine render album.json --local --output album.mp4` on the same local installation.
 
 ## Make one cut
 
@@ -44,7 +67,8 @@ Start with the [example](../examples/pulse.json). Each shot has a unique ID and 
 | MCP tool             | Input and result                                                                                                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sardine_catalog`    | Read scene IDs, execution target and limits.                                                                                                                                          |
-| `sardine_draft`      | Give a `brief`, optional `seconds`, `aspect`, `uhd`, `look` and observed `reference`. Returns a recipe without saving or rendering.                                                   |
+| `sardine_photo`      | Send one photo as raw `base64` without a data URL prefix. Returns `id`, `mimeType` and byte count. Prefer the CLI for large files.                                                    |
+| `sardine_draft`      | Give a `brief`, ordered `photoIds` or a `reference`. Set `seconds`, `aspect`, `uhd` and `look` as needed. Returns a recipe without saving or rendering.                               |
 | `sardine_validate`   | Check `recipe` before storing it. Get frame ranges and issues. Invalid structure returns a tool error.                                                                                |
 | `sardine_create`     | Store `recipe` and get its immutable `id`.                                                                                                                                            |
 | `sardine_get`        | Fetch the normalized recipe by `id`. Edit the full list and create again to reorder, add or delete shots.                                                                             |
@@ -138,30 +162,64 @@ The [tooth example](../examples/tooth.json) uses one `tooth` stage per 9:16 shot
 
 ## Use your own Cloudflare account
 
-Use one trusted operator for each installation. The same bearer can access every movie and spend on every job. Keep the bucket private. Choose a unique `cloudflare.agentWorker` in [sardine.config.json](../sardine.config.json). The [Container service](https://developers.cloudflare.com/containers/platform/pricing/) needs Workers Paid. Use a Docker daemon and a signed-in Cloudflare CLI profile.
+Use one trusted operator for each installation. The bearer can access every movie, issue library codes and start paid jobs. Enable R2 and Workers Paid for the [Container service](https://developers.cloudflare.com/containers/platform/pricing/). The [agent configuration](cloudflare.config.ts) declares the private `MEDIA` bucket binding and a `LibraryItem` Durable Object for each snapshot. Keep the bucket private. [R2 storage and requests](https://developers.cloudflare.com/r2/pricing/) can incur charges.
+
+Choose a unique `cloudflare.agentWorker` in [sardine.config.json](../sardine.config.json). Start Docker. Run `npm ci` at the repository root and replace `YOUR_PROFILE` with your signed-in Cloudflare profile. For a new installation, generate the operator secret once.
 
 ```sh
 npm ci --prefix agent
 (umask 077 && node -e 'require("node:fs").writeFileSync("agent/.env.production","TOKEN="+require("node:crypto").randomBytes(32).toString("hex")+"\n",{flag:"wx"})')
-(cd agent && ../node_modules/.bin/cf deploy --dry-run)
-(cd agent && ../node_modules/.bin/cf deploy --secrets-file .env.production)
+(cd agent && ../node_modules/.bin/cf deploy --profile YOUR_PROFILE --dry-run)
+(cd agent && ../node_modules/.bin/cf deploy --profile YOUR_PROFILE --secrets-file .env.production)
 ```
 
-Append `/mcp` to the deployed HTTPS origin for `SARDINE_URL`. Store the bearer value securely. The following commands register a second Codex server and run a paid example. The Codex process needs the same environment variable at startup. The registration stores only its name.
+Append `/mcp` to the deployed HTTPS origin for `SARDINE_URL`. Store the bearer value securely.
 
 ```sh
 export SARDINE_URL=https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/mcp
 export SARDINE_TOKEN="$(node --env-file=agent/.env.production -p 'process.env.TOKEN')"
+```
+
+For Studio storage alone, [connect the library](#connect-studio-to-r2). The optional commands below register a second Codex server and run paid examples. Start Codex with the same token variable. The registration stores only its name.
+
+```sh
 npx --offline sardine init --cloud --max-usd 0.02
 npx --offline sardine render examples/pulse.json --cloud --max-usd 0.02 --output cloud.mp4
 ```
 
 Other clients can use the same endpoint with a bearer from their own secret store. Use HTTPS POST with a content length. GET on the MCP route returns 405. A completed cloud job gives a relative MP4 path. Download it from the same origin with the bearer header. The CLI handles this with `--output` and refuses to overwrite an existing file. Never put a token in the URL or in a prompt. Restrict local development to loopback.
 
+## Connect Studio to R2
+
+With `SARDINE_URL` and `SARDINE_TOKEN` set in your terminal, use the exact origin of a Studio you trust. Omit the path and query.
+
+```sh
+npx --offline sardine library --studio https://YOUR-STUDIO.YOUR-SUBDOMAIN.workers.dev
+```
+
+Paste the last line, including the agent origin, into **Library → Library code**. Select **Connect**. Keep the operator token out of Studio. A code lasts 60 minutes and grants access to all snapshots on this agent, including sharing and deletion. It cannot run render jobs. **Disconnect** clears the tab's in-memory session. The code remains valid until expiry.
+
+Three extra MCP tools are available on the cloud agent.
+
+| Tool                     | Use                                                                                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `sardine_library_list`   | List private snapshots. Pass the returned `cursor` to read another page.                                                         |
+| `sardine_library_import` | Pass a list item's `id` as `snapshotId`. Copies the project and photos into the persistent agent cache and returns a movie `id`. |
+| `sardine_library_save`   | Pass the rendered movie `id`, a `name` and optional `days`. Saves a new private snapshot with editable photos and an MP4.        |
+
+Render the [collage example](#make-a-photo-collage) on the cloud agent. Call `sardine_library_save` with `{"id":"MOVIE_ID","name":"Harbour","days":7}`, then refresh **Library** in Studio. Saving creates no public link. Studio must be able to rebuild the recipe exactly. Keep the original Studio shots, size and frame rate. Keep or mute the score. Custom layers and narration prevent this export.
+
+## Retention and access
+
+- **Save snapshot** uploads settings, filenames and re-encoded photos. Studio keeps the original files and EXIF metadata local. An existing export adds its MP4 up to 95 MB. Agent renders have a separate 40 MB output limit.
+- Choose 1–365 days per snapshot, with 30 days by default. Access ends at expiry. A Durable Object alarm removes the snapshot and its files. Incomplete uploads expire after 30 minutes. **Delete snapshot** removes that copy early.
+- **Share MP4** gives anyone with the link access to the video alone for up to 24 hours or until the snapshot expires. **Revoke link** stops future access. Recipients can keep downloads.
+- Imported photos, recipes and renders have independent copies. Deleting a snapshot leaves the agent cache intact. Agent files persist until you remove them or set [R2 lifecycle rules](https://developers.cloudflare.com/r2/buckets/object-lifecycles/). Scope rules to the relevant prefixes, such as `photos/`, `movies/`, `chunks/` or `outputs/`. Removing shared files can break older projects. Leave `library/` under snapshot management.
+
 ## Control work and cost
 
 - The [composition domain](domain/composition.mjs) validates the same schema for both servers. The default is 720 × 1280 at 30 fps. Current limits are 48 shots, 180 seconds, 96 segments, 9,216,000 pixels per frame and 40 MB per file. Use even dimensions and a frame rate that divides the audio sample rate. The four bundled DejaVu faces cover a limited set of scripts. Review glyphs for your language.
-- Each visual key includes dimensions, frame rate, renderer revision, shot timing, shot graphics and visible layers. It excludes position in the film, shot ID, music and speech. A three-second segment starts with an independent frame. A timed overlay change invalidates only the affected segments. The background is redrawn inside those segments. Reordering or changing sound reuses the encoded video. FFmpeg copies H.264 in order and encodes one continuous AAC track. Identical exports also skip assembly.
+- Each visual key includes dimensions, frame rate, renderer revision, shot timing, shot graphics, visible photo IDs and visible layers. It excludes position in the film, shot ID, music and speech. A three-second segment starts with an independent frame. Replacing a photo invalidates only the segments that display it. Reordering shots or changing sound reuses the encoded video. FFmpeg copies H.264 in order and encodes one continuous AAC track. Identical exports also skip assembly.
 - A [Durable Object alarm](https://developers.cloudflare.com/durable-objects/api/alarms/) starts each cloud job. Up to three named encoder objects share a queue of missing work with expensive segments first. Their Containers have no internet access or R2 credentials. The Worker streams private video segments to the assembler. Each call shuts down its Container. A busy lane can reject overlapping jobs. Submit one job at a time. A failed job retains completed segments for an explicit retry. The local process uses up to two concurrent FFmpeg tasks per job.
 - Supply `maxUsd` for each cloud image tool and each uncached cloud render. The scheduler rejects a render when estimated compute exceeds the allowance. It divides the allowance among missing segments and assembly using [published resource rates](https://developers.cloudflare.com/containers/platform/pricing/), reserves shutdown time and sets a deadline. This limits dispatch. Actual charges can differ due to startup, shutdown, storage, requests, network, subscription and allowances. The server has no cumulative account cap. Set a retention policy for R2 and remove old local cache files when idle. Estimates use scheduling weights and an approximate time model. Measure your own jobs.
 - Change the public settings in [one configuration file](../sardine.config.json). Bump `agent.revision` after changing pixel generation, codecs, fonts or audio. Redeploy after a change. The agent and the existing lab share the scene registry, music utilities and price calculations. Add or remove a scene through the [lab guide](../lab/README.md#add-or-remove-a-scene). Scheduling weights are optional. The Node package lock pins the canvas and [DejaVu fonts](https://www.npmjs.com/package/dejavu-fonts-ttf). Keep their licenses when distributing the Container.
@@ -189,4 +247,12 @@ npm run agent:build
 
 For the full original Worker suite also set up the [root development variables](../README.md) and Docker, then run `npm test -- --run`. To test the HTTP endpoint locally, create an ignored `agent/.dev.vars` with its own random `TOKEN`, then run `npm run agent:dev -- --port 15276`. In another terminal run `node --env-file=agent/.dev.vars agent/test/smoke.mjs http://localhost:15276/mcp`. To test your deployed endpoint, set `SARDINE_TOKEN` and run `npm run agent:smoke -- "$SARDINE_URL"`. The remote test allows up to $0.015 per paid request across six requests.
 
-The [integration test](test/smoke.mjs) exercises every tool with the official SDK. It tests a real WAV import, immutability, automatic repair, overlapping dispatch, partial reuse, repeat exports, H.264 and AAC decoding, and remote authorization. Look under `out/mcp-*` for videos, contact sheets and job records. Test credentials and media stay outside Git.
+The [integration test](test/smoke.mjs) uses the official SDK to test WAV import, immutability, automatic repair, overlapping dispatch, partial reuse, repeat exports, H.264 and AAC decoding, and remote authorization. Look under `out/mcp-*` for videos, contact sheets and job records. Test credentials and media stay outside Git.
+
+`npm run test:lab` also covers [photo transfers](test/photos.test.mjs), [album recovery](test/album-project.test.mjs) and [library access and expiry](test/library.test.mjs).
+
+To test Studio and the library together, use a trusted Studio origin, three distinct non-sensitive JPEGs, desktop Chrome and the agent variables above. The [library test](test/library-smoke.mjs) checks free export, mobile restore, access controls, cloud rendering in two formats, link revocation and deletion. It removes its snapshots and leaves the separate agent cache in place. The second argument sets the dispatch allowance for each of two reviews and two renders. On a deployed agent these can incur charges.
+
+```sh
+node agent/test/library-smoke.mjs https://YOUR-STUDIO.YOUR-SUBDOMAIN.workers.dev 0.02 first.jpg second.jpg third.jpg
+```

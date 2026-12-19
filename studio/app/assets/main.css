@@ -793,6 +793,7 @@ textarea:focus-visible {
 		font-size: 14px;
 	}
 	.project-name,
+	#library .library-label,
 	.topbar #studio-link {
 		display: none;
 	}
@@ -848,11 +849,13 @@ textarea:focus-visible {
 		height: 24px;
 	}
 }
-@media (max-width: 370px) {
+@media (max-width: 410px) {
 	#studio .brand {
 		font-size: 0;
 		gap: 0;
 	}
+}
+@media (max-width: 370px) {
 	#links span {
 		display: none;
 	}

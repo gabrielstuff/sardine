@@ -59,6 +59,17 @@
 		],
 		"sampleMatrix": [-15, 1, -11, 5, 9, -7, 13, -3, -9, 7, -13, 3, 15, -1, 11, -5]
 	},
+	"library": {
+		"maxNameLength": 80,
+		"maxPhotoBytes": 3000000,
+		"maxVideoBytes": 95000000,
+		"sessionMinutes": 60,
+		"uploadMinutes": 30,
+		"defaultDays": 30,
+		"maxDays": 365,
+		"shareHours": 24,
+		"pageSize": 12
+	},
 	"portrait": {
 		"sceneIds": ["metro", "data", "reef", "engine", "type", "sound"],
 		"sectionSeconds": 3,

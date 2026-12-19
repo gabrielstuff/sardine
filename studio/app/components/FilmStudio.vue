@@ -25,6 +25,7 @@ const {
 	notice,
 	fileError,
 	setReference,
+	restoreSnapshot,
 	save,
 	open,
 	add,
@@ -54,6 +55,7 @@ const projectInput = ref(null),
 	originals = ref(null),
 	photoInput = ref(null);
 const reading = ref(false),
+	libraryOpen = ref(false),
 	expanded = ref(false),
 	dragging = ref(false);
 const busy = computed(() => loading.value || reading.value || encoding.value);
@@ -85,6 +87,9 @@ function timecode(index) {
 		.join(":");
 }
 function keyboard(event) {
+	if (libraryOpen.value) {
+		return;
+	}
 	if (event.key === "Escape") {
 		expanded.value = false;
 	}
@@ -127,9 +132,10 @@ onMounted(async () => {
 	});
 });
 onBeforeUnmount(() => window.removeEventListener("keydown", keyboard));
-watch(loading, (value) => {
-	if (value) {
+watch([loading, libraryOpen], ([isLoading, inLibrary]) => {
+	if (isLoading || inLibrary) {
 		pause();
+		player.value?.pause();
 	}
 });
 watch(
@@ -162,6 +168,15 @@ watch(
 				<a id="studio-link" class="line" href="/lab.html" target="_blank" rel="noopener"
 					>Render lab <UIcon name="i-lucide-arrow-up-right"
 				/></a>
+				<LibraryPanel
+					v-model:open="libraryOpen"
+					:disabled="busy"
+					:title="movie?.title"
+					:project="project"
+					:photos="photos"
+					:video-url="result?.url"
+					:restore="restoreSnapshot"
+				/>
 				<ToolButton
 					id="open-project"
 					text="Open project"
@@ -391,7 +406,9 @@ watch(
 				/></label>
 			</fieldset>
 			<footer class="privacy">
-				<div class="line"><UIcon name="i-lucide-shield-check" />Files stay on this device</div>
+				<div class="line">
+					<UIcon name="i-lucide-shield-check" />Local until you save to Library
+				</div>
 				<div class="line">
 					<a :href="source" target="_blank" rel="noopener">GitHub</a
 					><a :href="source + '#host-studio-on-cloudflare'" target="_blank" rel="noopener"
