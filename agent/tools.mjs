@@ -1,3 +1,4 @@
+import { draftFilm, studio } from "../lab/domain/studio.mjs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
@@ -70,9 +71,38 @@ export function createServer(backend) {
 	const imageCost = backend.cloud ? " May start one paid Container. Supply maxUsd." : "";
 	tool("catalog", "List scene IDs, settings and execution target.", {}, () => ({
 		sceneIds,
+		formats: studio.formats,
 		limits,
 		backend: backend.cloud ? "cloud" : "local",
 	}));
+	tool(
+		"draft",
+		"Turn a brief into an editable Studio recipe. Give one short sentence per scene. To reproduce a reference, supply its observed timing and palette. No network access or rendering.",
+		{
+			brief: z.string().trim().min(1).max(900),
+			look: z.enum(studio.looks).optional(),
+			aspect: z.enum(Object.keys(studio.formats)).optional(),
+			uhd: z.boolean().optional(),
+			seconds: z.number().min(1).max(studio.maxSeconds).optional(),
+			reference: z
+				.strictObject({
+					duration: z.number().min(1).max(studio.maxSeconds),
+					cuts: z.array(z.number().positive()).max(limits.maxShots - 1),
+					palette: z
+						.array(z.string().regex(/^#[0-9a-f]{6}$/iu))
+						.length(3)
+						.describe("Dark background, light text, accent"),
+					transition: z.enum(["cut", "slide", "fade"]),
+					motion: z.number().min(0).max(1),
+					aspect: z.enum(Object.keys(studio.formats)).optional(),
+					look: z.enum(studio.looks).optional(),
+				})
+				.optional(),
+		},
+		(input) => ({
+			recipe: compose(draftFilm({ ...input, aspect: input.aspect ?? input.reference?.aspect })),
+		}),
+	);
 	tool(
 		"create",
 		"Store an immutable composition. Use seconds per shot. Returns its id.",

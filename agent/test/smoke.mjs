@@ -20,7 +20,15 @@ try {
 	const catalog = await call("catalog");
 	assert.equal(catalog.backend, remote ? "cloud" : "local");
 	const tools = (await client.listTools()).tools.map((tool) => tool.name);
-	assert.equal(tools.length, 12);
+	assert.equal(tools.length, 13);
+	const { recipe: draft } = await call("draft", {
+		brief: "A mountain hike. The sun sets.",
+		aspect: "16:9",
+		uhd: true,
+		seconds: 4,
+	});
+	assert.equal(draft.width, 3840);
+	assert.equal((await call("validate", { recipe: draft })).frames, 120);
 	if (remote) {
 		assert.equal((await fetch(remote.url)).status, 401);
 		assert.equal(

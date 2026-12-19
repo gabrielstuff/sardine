@@ -9,10 +9,23 @@ import {
 import { paint, score, frames, fps, sampleRate } from "../films.mjs";
 import { keyframeSeconds } from "../domain/render-settings.mjs";
 export async function encodeMp4(film, { width, height }, onProgress) {
-	const started = performance.now();
 	const canvas = document.createElement("canvas");
 	canvas.width = width;
 	canvas.height = height;
+	return encodeFrames(
+		{
+			canvas,
+			frames,
+			filmId: film.id,
+			draw: (index) => paint(canvas, film, index),
+			audio: score(film),
+		},
+		onProgress,
+	);
+}
+export async function encodeFrames({ canvas, frames, filmId, draw, audio: data }, onProgress) {
+	const started = performance.now();
+	const { width } = canvas;
 	const output = new Output({
 		format: new Mp4OutputFormat({ fastStart: "in-memory" }),
 		target: new BufferTarget(),
@@ -26,13 +39,13 @@ export async function encodeMp4(film, { width, height }, onProgress) {
 	output.addVideoTrack(video, { frameRate: fps });
 	output.addAudioTrack(sound);
 	await output.start();
-	const data = score(film);
+
 	const buffer = new AudioBuffer({ length: data.length, sampleRate, numberOfChannels: 1 });
 	buffer.copyToChannel(data, 0);
 	await sound.add(buffer);
 	sound.close();
 	for (let frameIndex = 0; frameIndex < frames; frameIndex++) {
-		paint(canvas, film, frameIndex);
+		draw(frameIndex);
 		await video.add(frameIndex / fps, 1 / fps);
 		if (frameIndex % 6 === 0) {
 			onProgress(frameIndex);
@@ -42,7 +55,7 @@ export async function encodeMp4(film, { width, height }, onProgress) {
 	await output.finalize();
 	const blob = new Blob([output.target.buffer], { type: "video/mp4" });
 	const report = {
-		film: film.id,
+		film: filmId,
 		width,
 		height: canvas.height,
 		fps,

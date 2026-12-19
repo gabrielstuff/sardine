@@ -1,3 +1,6 @@
+import { studioPainter } from "../../lab/domain/studio-painter.mjs";
+import { pixelGrid } from "../../lab/domain/studio.mjs";
+import { gradeCPU } from "../../lab/domain/pixel.mjs";
 import { createCanvas } from "./canvas.mjs";
 import { drawTooth } from "./tooth/scene.mjs";
 import { drawGuide } from "./guide.mjs";
@@ -103,7 +106,36 @@ function graphic(ctx, shot, width, height, phase) {
 	}
 	ctx.restore();
 }
+const paintStudio = studioPainter(createCanvas);
+const grids = new WeakMap();
 export function drawFrame(canvas, source, index, count, fps) {
+	if (source.studio?.style !== "pixel" && source.rotary?.style !== "pixel") {
+		drawLayers(canvas, source, index, count, fps);
+		return;
+	}
+	const { width, height } = pixelGrid(canvas.width, canvas.height);
+	let small = grids.get(canvas);
+	if (!small || small.width !== width || small.height !== height) {
+		small = createCanvas(width, height);
+		grids.set(canvas, small);
+	}
+	drawLayers(small, source, index, count, fps);
+	const raster = small.getContext("2d"),
+		bytes = raster.getImageData(0, 0, width, height);
+	gradeCPU(
+		bytes.data,
+		new Uint32Array(bytes.data.buffer, bytes.data.byteOffset, bytes.data.byteLength / 4),
+		width,
+		height,
+	);
+	raster.putImageData(bytes, 0, 0);
+	const ctx = canvas.getContext("2d");
+	ctx.save();
+	ctx.imageSmoothingEnabled = false;
+	ctx.drawImage(small, 0, 0, canvas.width, canvas.height);
+	ctx.restore();
+}
+function drawLayers(canvas, source, index, count, fps) {
 	const { width: w, height: h } = canvas;
 	const ctx = canvas.getContext("2d");
 	const shot = { ...theme, ...source };
@@ -111,7 +143,16 @@ export function drawFrame(canvas, source, index, count, fps) {
 		phase = index / Math.max(1, count - 1);
 	ctx.save();
 	rect(ctx, 0, 0, w, h, shot.background);
-	if (shot.percentages || shot.ranking || shot.tiers || shot.tooth || shot.guide || shot.rotary) {
+	if (shot.studio) {
+		paintStudio(canvas, shot, index, count, fps);
+	} else if (
+		shot.percentages ||
+		shot.ranking ||
+		shot.tiers ||
+		shot.tooth ||
+		shot.guide ||
+		shot.rotary
+	) {
 		ctx.save();
 		ctx.scale(w / 720, h / 1280);
 		if (shot.rotary) {

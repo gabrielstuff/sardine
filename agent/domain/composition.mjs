@@ -244,6 +244,29 @@ const overlay = z
 	.describe(
 		"Normalized center and size. Times in seconds within this shot. Optional eased motion to toX, toY.",
 	);
+const studioPage = z.strictObject({
+	text: z
+		.string()
+		.max(120)
+		.regex(/^[^\p{C}]*$/u),
+	style: z.enum(settings.studio.looks.filter((name) => name !== "auto")),
+	topic: z.enum(["city", "sea", "type", "mountain", "rotary"]),
+	language: z.enum(["fr", "en"]),
+	palette: z.array(hex).length(3),
+	order: z
+		.number()
+		.int()
+		.min(0)
+		.max(limits.maxShots - 1),
+	count: z.number().int().min(1).max(limits.maxShots),
+	startFrame: z
+		.number()
+		.int()
+		.min(0)
+		.max(limits.maxSeconds * 60),
+	motion: ratio,
+	cut: z.enum(["cut", "slide", "fade"]),
+});
 export const shotSchema = z.strictObject({
 	id: shotId,
 	seconds: time.positive(),
@@ -260,6 +283,7 @@ export const shotSchema = z.strictObject({
 	tooth: tooth.optional(),
 	guide: guide.optional(),
 	rotary: rotary.optional(),
+	studio: studioPage.optional(),
 	ranking: ranking.optional(),
 	graphic: z.enum(["orbit", "bars", "wave", "none"]).optional(),
 	values: z.array(z.number().positive().max(1e6)).min(1).max(12).optional(),
@@ -347,7 +371,7 @@ export function compose(input) {
 		].filter(Boolean);
 		const [portrait] = layouts;
 		if (
-			(shot.scene || portrait) &&
+			(shot.scene || portrait || shot.studio) &&
 			[
 				shot.title,
 				shot.body,
@@ -366,6 +390,9 @@ export function compose(input) {
 			(shot.scene || shot.caption || layouts.length > 1 || width * 16 !== height * 9)
 		) {
 			throw new Error("Use one portrait layout in its own 9:16 shot without a caption");
+		}
+		if (shot.studio && (portrait || shot.scene || shot.caption)) {
+			throw Error("Use one Studio layout in its own shot.");
 		}
 		if (shot.rotary) {
 			validateRotary(shot.rotary, shot.seconds);
@@ -405,7 +432,7 @@ export function compose(input) {
 				throw new Error("Allow at least " + minSeconds + " seconds per entry and end card");
 			}
 		}
-		if (!shot.scene && !portrait && !shot.title && !shot.layers?.length) {
+		if (!shot.scene && !portrait && !shot.studio && !shot.title && !shot.layers?.length) {
 			throw new Error("Custom shots require a title or layers");
 		}
 		if (shot.values && shot.graphic !== "bars") {

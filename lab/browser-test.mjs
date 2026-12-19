@@ -1,3 +1,4 @@
+import { checkStudio } from "./studio-browser-test.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
@@ -9,7 +10,7 @@ const target = supplied ? "out/hosted" : "out/browser";
 await mkdir(target, { recursive: true });
 const server = createServer((req, res) => {
 	const script = req.url === "/app.js";
-	if (!script && req.url !== "/") {
+	if (!script && req.url?.split("?")[0] !== "/") {
 		res.writeHead(404);
 		res.end();
 		return;
@@ -90,6 +91,7 @@ try {
 	await page.locator("li button").first().click();
 	await page.screenshot({ path: target + "/mobile.png", fullPage: true, animations: "disabled" });
 	assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
+	await checkStudio(page, target);
 	assert.deepEqual(errors, []);
 	await writeFile(
 		target + "/results.json",

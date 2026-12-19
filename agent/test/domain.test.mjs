@@ -51,7 +51,8 @@ describe("composition", () => {
 		}
 		expect(() => compose({ ...recipe, width: 1919 })).toThrow();
 		expect(() => compose({ ...recipe, fps: 29 })).toThrow();
-		expect(() => compose({ ...recipe, width: 3840, height: 2160 })).toThrow();
+		expect(() => compose({ ...recipe, width: 3840, height: 2160 })).not.toThrow();
+		expect(() => compose({ ...recipe, width: 3840, height: 2402 })).toThrow();
 	});
 	it("rounds shots independently and aligns sound to whole frames", () => {
 		const movie = compose({

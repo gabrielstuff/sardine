@@ -1,3 +1,4 @@
+import { studioScore } from "../../lab/domain/studio-score.mjs";
 import { createCanvas } from "./canvas.mjs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -107,8 +108,9 @@ export function audioTrack(movie, voice) {
 	if (voice && voice.length > total * 2) {
 		throw new Error("Narration exceeds composition duration");
 	}
-	const samples = new Float32Array(total);
-	for (const { shot, start, frames } of timeline(movie)) {
+	const studioOnly = movie.shots.every((s) => s.studio);
+	const samples = studioOnly ? studioScore(movie, frameCount(movie)) : new Float32Array(total);
+	for (const { shot, start, frames } of studioOnly ? [] : timeline(movie)) {
 		const offset = start * (sampleRate / movie.fps);
 		const length = frames * (sampleRate / movie.fps);
 		if (shot.rotary) {

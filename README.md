@@ -4,6 +4,20 @@ Render a Short in your browser or run a video factory on Cloudflare. [Try the li
 
 ![Six portrait videos built with Sardine](docs/samples.png)
 
+## Make a film without installing anything
+
+[Open Sardine Studio](https://sardine-lab.echo-null.workers.dev/?studio) in desktop Chrome. Try one of these starting points.
+
+- **Words** — Write “Un coucher de soleil sur la mer” or “Tokyo after dark”. One line or sentence per shot gives you more control. The local templates animate a coastline, a city, mountains, a rotary engine or your words. They do not generate camera footage.
+- **Photos** — Choose up to 16 JPEG, PNG, WebP or AVIF files. Move images with the arrows. Try six travel photos, six short lines, 12 seconds and **Photo collage**. Expect a moving full photo, two prints and a split view. The layout changes with the shape.
+- **Reference** — Select **Match a video link or file**. Paste a direct HTTPS video URL with cross-origin access or select a local clip. Studio estimates timing, palette, motion, transitions and pixel style. Add your own subject or images. For a social page, use your video file or copy the request for an agent that can view the post. Review the agent's edit plan before applying it.
+
+Select a scene number to check the layout. Choose **Shape**, **Size** and **Create MP4**, then save the MP4 and edit details. The JSON includes filenames and text. Keep your original photos in order. The browser does not upload them. A link contacts its video host. The site needs a working H.264 and AAC encoder. Large exports use more local memory.
+
+Studio supports 9:16, 16:9, 4:3, 3:4, 1:1, 4:5, 9:10, 9.5:16 and 10:16, each at two sizes. For UHD choose 3840 × 2160 or 2160 × 3840. An 8-bit film uses a fixed grid and palette. Auto selects a WebGL 2 filter when available and falls back to CPU. The filter does not require a cloud GPU.
+
+Reference analysis samples six frames per second for up to 30 seconds. Shots need at least half a second. A moving camera or a brief flash can cause false cuts. The analysis does not copy frames, speech, titles or music. Select **Remove** to return to manual timing.
+
 ## Connect your agent
 
 Install Node 26, FFmpeg with libx264, and ffprobe. Run these commands **inside this checkout**. The project supplies its own CLI.
@@ -15,7 +29,7 @@ npx --offline sardine init --local
 
 This renders [The beat between frames](examples/pulse.json), links the [Sardine skill](.agents/skills/sardine/SKILL.md) and registers the local MCP server with Codex or Claude Code when available. Start a fresh agent session. Try “Use Sardine to make a nine-second explanation of the beat. Review the storyboard, then render locally.” Add `--no-register` to test without changing your agent settings.
 
-The [agent guide](agent/README.md) covers the twelve tools, narration, edits, private Cloudflare deployment, estimated spend and test results. A local render requires no account.
+The [agent guide](agent/README.md) covers the thirteen tools, narration, edits, private Cloudflare deployment, estimated spend and test results. A local render requires no account.
 
 ## Render your first Short
 

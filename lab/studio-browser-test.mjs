@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { films } from "./films.mjs";
+import { studio, fps } from "./domain/studio.mjs";
+
+export async function checkStudio(page, target) {
+	const requests = [];
+	page.on("request", (r) => {
+		if (r.method() !== "GET") {
+			requests.push(r.url());
+		}
+	});
+	await page.locator("#studio-link").click();
+	const field = (id) => page.locator("#" + id);
+	await page.waitForFunction(() => document.querySelector("#film-info")?.textContent);
+	assert.equal(await field("make").isDisabled(), true);
+	await field("brief").fill("Un coucher de soleil sur la mer");
+	assert.equal(await field("make").isEnabled(), true);
+	await field("size").selectOption("uhd");
+	for (const [shape, [w, h]] of Object.entries(studio.formats)) {
+		await field("shape").selectOption(shape);
+		assert.equal(
+			await field("dimensions").innerText(),
+			w * 2 + " × " + h * 2 + " · " + fps + " fps",
+		);
+	}
+	await field("size").selectOption("hd");
+	await page.locator("summary").click();
+	await field("url").fill("https://www.instagram.com/reel/example/");
+	await field("read-url").click();
+	await field("social").waitFor();
+	const edit = {
+		duration: 2,
+		cuts: [1],
+		aspect: "1:1",
+		transition: "cut",
+		motion: 0.4,
+		palette: ["#132437", "#eeeeee", "#ee7623"],
+	};
+	await field("agent-reply").fill(JSON.stringify(edit));
+	await field("use-reply").click();
+	assert.equal(await field("shape").inputValue(), "1:1");
+	assert.equal(await field("length").isDisabled(), true);
+	await field("clear-reference").click();
+	await field("video-file").setInputFiles(target + "/" + films[0].id + ".mp4");
+	await field("clear-reference").waitFor();
+	assert.equal(await field("shape").inputValue(), "9:16");
+	await field("clear-reference").click();
+	await field("length").fill("2");
+	await field("shape").selectOption("1:1");
+	await field("brief").fill("Photos");
+	await field("photos").setInputFiles([target + "/lab.png", target + "/mobile.png"]);
+	await page.getByLabel("Move left photo 2").click();
+	assert.equal(
+		await page.locator(".thumb canvas").first().getAttribute("aria-label"),
+		"mobile.png",
+	);
+	assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
+	await field("make").click();
+	await page.waitForFunction(() => !document.querySelector("#make").disabled, null, {
+		timeout: 60_000,
+	});
+	assert.equal(await page.locator("#links a").count(), 2, await field("state").innerText());
+	await page.waitForFunction(() => document.querySelector("video").readyState >= 2);
+	assert.deepEqual(
+		await page.locator("video").evaluate((v) => [v.videoWidth, v.videoHeight]),
+		[1080, 1080],
+	);
+	const saving = page.waitForEvent("download");
+	await page.locator("#links a").last().click();
+	const download = await saving;
+	await download.saveAs(target + "/studio.json");
+	const report = JSON.parse(await readFile(target + "/studio.json"));
+	assert.deepEqual(report.photos, ["mobile.png", "lab.png"]);
+	assert.equal(report.frames, 2 * fps);
+	await field("back").click();
+	await page.getByLabel("Remove photo 1").click();
+	assert.equal(await page.locator(".thumb").count(), 1);
+	assert.equal(await page.locator("#links a").count(), 0);
+	assert.deepEqual(requests, []);
+}

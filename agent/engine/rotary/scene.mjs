@@ -1,4 +1,3 @@
-import { createCanvas } from "../canvas.mjs";
 import { circle, rect, path, ease, clamp } from "../../../lab/domain/drawing.mjs";
 import { engineState } from "../../domain/rotary.mjs";
 import { ink, gold, cyan, white, casing, ports } from "./housing.mjs";
@@ -139,32 +138,12 @@ function engine(ctx, state, time, view, pixel, fps, x, scale, tilt, phase) {
 	rotaryMotion(ctx, state.cycle + phase, time, view, pixel, state.rpm / state.slowdown, fps);
 	ctx.restore();
 }
-let low;
 function drawHardware(ctx, state, time, view, pixel, fps, zoom, tilt) {
-	if (pixel) {
-		low ??= createCanvas(288, 512);
-	}
-	const target = pixel ? low.getContext("2d") : ctx;
-	target.save();
-	if (pixel) {
-		target.clearRect(0, 0, 288, 512);
-		target.scale(0.4, 0.4);
-	}
 	if (view === "pair") {
-		engine(target, state, time, view, pixel, fps, 196, 1.11, 0, 0);
-		engine(target, state, time, view, pixel, fps, 524, 1.11, 0, 1 / 6);
+		engine(ctx, state, time, view, pixel, fps, 196, 1.11, 0, 0);
+		engine(ctx, state, time, view, pixel, fps, 524, 1.11, 0, 1 / 6);
 	} else {
-		engine(target, state, time, view, pixel, fps, 350, 2.025 * zoom, tilt, 0);
-	}
-	target.restore();
-	if (pixel) {
-		ctx.save();
-		ctx.imageSmoothingEnabled = false;
-		ctx.drawImage(low, 0, 0, 720, 1280);
-		ctx.restore();
-		for (let y = 274; y < 940; y += 5) {
-			rect(ctx, 0, y, 720, 1, "#0E173415");
-		}
+		engine(ctx, state, time, view, pixel, fps, 350, 2.025 * zoom, tilt, 0);
 	}
 }
 

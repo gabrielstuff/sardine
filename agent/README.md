@@ -16,6 +16,27 @@ Setup detects Codex and Claude Code, renders a nine-second sample through MCP, t
 
 For another client use `node` as the command with the absolute path to `agent/cli.mjs` and `mcp` as separate arguments. The process reserves standard output for MCP. Give the client a PATH that includes FFmpeg. For clients without MCP, run the CLI or import [client.mjs](client.mjs). CLI render uses local FFmpeg when available. Its automatic cloud fallback requires an endpoint, a bearer token and a positive `--max-usd` allowance. Specify `--local` to keep files on this device. Specify `--cloud` to choose remote processing.
 
+## From a description or reference to a recipe
+
+Send this example to `sardine_draft`. Pass the returned `recipe` to `sardine_validate` and `sardine_create`. Omit `reference` for automatic timing. Choose `aspect` to override the observed shape and `uhd: true` for twice the width and height.
+
+```json
+{
+	"brief": "Une vague. Le soleil descend. La nuit.",
+	"reference": {
+		"duration": 6,
+		"cuts": [1.5, 3.5],
+		"palette": ["#1f251f", "#ebeeeb", "#f0aa84"],
+		"aspect": "16:9",
+		"transition": "cut",
+		"motion": 0.15,
+		"look": "cinema"
+	}
+}
+```
+
+The [Studio](../README.md#make-a-film-without-installing-anything) browser reads accessible video links or local files. The MCP tool takes observations only. Choose `auto`, `cinema`, `collage`, `pixel` or `type`. For a photo collage, export in Studio with the photos attached. The JSON file alone cannot reproduce those images. A cloud job still has a 40 MB output limit.
+
 ## Make one cut
 
 Start with the [example](../examples/pulse.json). Each shot has a unique ID and duration in seconds. Use a catalog animation with captions, or specify an original title, body, graphic and layers. Layer centers and sizes use fractions of the frame. Layer times are relative to the shot. The end time is exclusive. A shot rounds to a whole frame. The audio track uses one continuous sample clock. An optional MIDI note changes the score at each cut.
@@ -23,6 +44,7 @@ Start with the [example](../examples/pulse.json). Each shot has a unique ID and 
 | MCP tool             | Input and result                                                                                                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sardine_catalog`    | Read scene IDs, execution target and limits.                                                                                                                                          |
+| `sardine_draft`      | Give a `brief`, optional `seconds`, `aspect`, `uhd`, `look` and observed `reference`. Returns a recipe without saving or rendering.                                                   |
 | `sardine_validate`   | Check `recipe` before storing it. Get frame ranges and issues. Invalid structure returns a tool error.                                                                                |
 | `sardine_create`     | Store `recipe` and get its immutable `id`.                                                                                                                                            |
 | `sardine_get`        | Fetch the normalized recipe by `id`. Edit the full list and create again to reorder, add or delete shots.                                                                             |
@@ -138,7 +160,7 @@ Other clients can use the same endpoint with a bearer from their own secret stor
 
 ## Control work and cost
 
-- The [composition domain](domain/composition.mjs) validates the same schema for both servers. The default is 720 × 1280 at 30 fps. Current limits are 48 shots, 180 seconds, 96 segments, 2,073,600 pixels per frame and 40 MB per file. Use even dimensions and a frame rate that divides the audio sample rate. The four bundled DejaVu faces cover a limited set of scripts. Review glyphs for your language.
+- The [composition domain](domain/composition.mjs) validates the same schema for both servers. The default is 720 × 1280 at 30 fps. Current limits are 48 shots, 180 seconds, 96 segments, 9,216,000 pixels per frame and 40 MB per file. Use even dimensions and a frame rate that divides the audio sample rate. The four bundled DejaVu faces cover a limited set of scripts. Review glyphs for your language.
 - Each visual key includes dimensions, frame rate, renderer revision, shot timing, shot graphics and visible layers. It excludes position in the film, shot ID, music and speech. A three-second segment starts with an independent frame. A timed overlay change invalidates only the affected segments. The background is redrawn inside those segments. Reordering or changing sound reuses the encoded video. FFmpeg copies H.264 in order and encodes one continuous AAC track. Identical exports also skip assembly.
 - A [Durable Object alarm](https://developers.cloudflare.com/durable-objects/api/alarms/) starts each cloud job. Up to three named encoder objects share a queue of missing work with expensive segments first. Their Containers have no internet access or R2 credentials. The Worker streams private video segments to the assembler. Each call shuts down its Container. A busy lane can reject overlapping jobs. Submit one job at a time. A failed job retains completed segments for an explicit retry. The local process uses up to two concurrent FFmpeg tasks per job.
 - Supply `maxUsd` for each cloud image tool and each uncached cloud render. The scheduler rejects a render when estimated compute exceeds the allowance. It divides the allowance among missing segments and assembly using [published resource rates](https://developers.cloudflare.com/containers/platform/pricing/), reserves shutdown time and sets a deadline. This limits dispatch. Actual charges can differ due to startup, shutdown, storage, requests, network, subscription and allowances. The server has no cumulative account cap. Set a retention policy for R2 and remove old local cache files when idle. Estimates use scheduling weights and an approximate time model. Measure your own jobs.
