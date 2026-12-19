@@ -1,0 +1,20 @@
+{
+	"shots": [
+		{ "label": "SARDINE   /   01", "title": "One school.", "frames": 60, "motion": 60 },
+		{
+			"label": "SARDINE   /   02",
+			"title": "Many cuts.",
+			"frames": 60,
+			"motion": 60,
+			"palette": "coral"
+		},
+		{
+			"label": "SARDINE   /   03",
+			"title": "Make your own.",
+			"frames": 60,
+			"motion": 60,
+			"palette": "paper"
+		},
+		{ "label": "SARDINE   /   01", "title": "One school.", "frames": 60, "motion": 60 }
+	]
+}

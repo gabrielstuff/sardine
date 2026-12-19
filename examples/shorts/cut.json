@@ -1,0 +1,65 @@
+{
+	"videos": [
+		{
+			"id": "xgYJA5qzUhI",
+			"seconds": 103.361,
+			"label": "Lunch Mission"
+		},
+		{
+			"id": "9VmLaIXQC4Q",
+			"seconds": 41.701,
+			"label": "Dashboard"
+		},
+		{
+			"id": "A6_b5YzB2G8",
+			"seconds": 40.061,
+			"label": "Bike data"
+		},
+		{
+			"id": "jFdi6qtCE3U",
+			"seconds": 108.541,
+			"label": "/dataviz"
+		},
+		{
+			"id": "TpsZ5Kt-ESY",
+			"seconds": 34.781,
+			"label": "Five skills"
+		},
+		{
+			"id": "TdNsATdHhtk",
+			"seconds": 35.841,
+			"label": "Hex"
+		},
+		{
+			"id": "mVSxfMDwPLQ",
+			"seconds": 57.121,
+			"label": "OpenCode"
+		},
+		{
+			"id": "wd6cd6UcuuM",
+			"seconds": 5.941,
+			"label": "Light bulb"
+		},
+		{
+			"id": "whIYZ56PZeY",
+			"seconds": 24.021,
+			"label": "Muscle pump"
+		},
+		{
+			"id": "L1-v4y00ePc",
+			"seconds": 44.821,
+			"label": "Matthew 14"
+		}
+	],
+	"captions": [
+		{ "start": 0, "text": "One fish per Short." },
+		{ "start": 57, "text": "How much time do two take?" },
+		{ "start": 127, "text": "Ten videos, end to end." },
+		{ "start": 176, "text": "Sort them by duration." },
+		{ "start": 240, "text": "Only two pass 100 seconds." },
+		{ "start": 300, "text": "A lunch trip on a 3D map." },
+		{ "start": 354, "text": "A guide to chart design." },
+		{ "start": 427, "text": "Two out of ten videos." },
+		{ "start": 481, "text": "Almost half the running time." }
+	]
+}

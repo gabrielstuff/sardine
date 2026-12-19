@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Sardine · Ten Shorts</title>
+		<style>
+			:root {
+				--ink: #071e32;
+				--teal: #086f67;
+				--mint: #b5eddb;
+				--line: #d6d5ca;
+				--paper: #fbf8ef;
+				--orange: #ff693c;
+				font-family: "Avenir Next", "Trebuchet MS", sans-serif;
+				color: var(--ink);
+				background: var(--paper);
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body,
+			h1,
+			h2,
+			p {
+				margin: 0;
+			}
+			main,
+			header {
+				width: min(960px, 92%);
+				margin: auto;
+			}
+			header,
+			footer,
+			.row,
+			.tools,
+			.status,
+			.controls,
+			.brand,
+			.meta,
+			.track {
+				display: flex;
+				align-items: center;
+			}
+			header,
+			footer,
+			.row,
+			.status {
+				justify-content: space-between;
+			}
+			header {
+				height: 78px;
+				border-bottom: 1px solid var(--ink);
+			}
+			.brand {
+				font:
+					bold 31px/1 Georgia,
+					serif;
+				letter-spacing: -1.6px;
+				gap: 12px;
+			}
+			.meta,
+			.index,
+			.stamp,
+			.status,
+			output,
+			h2 {
+				font:
+					12px Menlo,
+					Consolas,
+					monospace;
+			}
+			.meta {
+				gap: 10px;
+				text-transform: uppercase;
+				letter-spacing: 0.06em;
+			}
+			.meta:before {
+				content: "";
+				width: 8px;
+				height: 8px;
+				border-radius: 50%;
+				background: var(--teal);
+			}
+			main {
+				display: grid;
+				grid-template-columns: min(38vw, 37vh, 346px) 1fr;
+				gap: clamp(34px, 6vw, 78px);
+				padding: clamp(24px, 4vh, 58px) 0;
+			}
+			.preview {
+				margin: 0;
+			}
+			.screen {
+				position: relative;
+				background: var(--ink);
+				aspect-ratio: 9/16;
+				border-radius: 10px;
+				overflow: hidden;
+			}
+			video,
+			canvas {
+				display: block;
+				width: 100%;
+				height: 100%;
+				position: absolute;
+			}
+			canvas {
+				pointer-events: none;
+			}
+			.controls {
+				margin: 10px 0;
+				gap: 10px;
+			}
+			button,
+			input {
+				color: inherit;
+				font: inherit;
+				border: 0;
+				background: none;
+			}
+			button {
+				cursor: pointer;
+				min-height: 36px;
+				font-weight: 600;
+				transition:
+					background 0.16s ease,
+					color 0.16s ease;
+				border-radius: 6px;
+				padding: 4px 10px;
+			}
+			button:hover {
+				background: #e8e4d7;
+			}
+			button:disabled {
+				opacity: 0.55;
+				cursor: wait;
+			}
+			:focus-visible {
+				outline: 2px solid var(--teal);
+				outline-offset: 2px;
+			}
+			#play {
+				background: var(--ink);
+				color: var(--paper);
+				width: 38px;
+				border-radius: 50%;
+				font: 16px sans-serif;
+			}
+			#seek {
+				min-width: 40px;
+				flex: 1;
+				accent-color: var(--teal);
+				cursor: pointer;
+			}
+			output {
+				white-space: nowrap;
+			}
+			.index {
+				color: var(--teal);
+				letter-spacing: 0.1em;
+				text-transform: uppercase;
+			}
+			h1 {
+				font:
+					normal clamp(34px, 4.7vw, 51px)/1.1 Georgia,
+					serif;
+				letter-spacing: -0.05em;
+				margin: 10px 0 24px;
+			}
+			h1 i {
+				color: var(--teal);
+				white-space: nowrap;
+			}
+			h2 {
+				font-weight: bold;
+				letter-spacing: 0.07em;
+			}
+			.tools {
+				gap: 4px;
+				font-size: 13px;
+			}
+			.row {
+				border-bottom: 1px solid var(--ink);
+				padding-bottom: 5px;
+			}
+			#cues > div {
+				display: flex;
+				align-items: center;
+				min-height: clamp(40px, 5.1vh, 52px);
+				border-bottom: 1px solid var(--line);
+				transition: background 0.14s ease;
+			}
+			#cues .active {
+				background: #e1f3e8;
+			}
+			#cues .active .stamp {
+				color: var(--ink);
+				box-shadow: inset 4px 0 var(--teal);
+			}
+			.stamp {
+				color: var(--teal);
+				padding: 0 12px;
+				border-radius: 0;
+			}
+			#cues input {
+				padding: 9px 5px;
+				width: 100%;
+				min-width: 0;
+				font-size: 16px;
+				font-weight: 500;
+			}
+			#cues input:focus {
+				outline: none;
+				box-shadow: inset 0 -2px var(--teal);
+			}
+			#cues input:invalid {
+				box-shadow: inset 0 -2px #c73a10;
+			}
+			.track {
+				gap: 4px;
+				margin: 26px 0 9px;
+			}
+			.track i {
+				height: 8px;
+				background: var(--orange);
+				flex: 1;
+				transition: background 0.2s ease;
+			}
+			.track .ready {
+				background: var(--teal);
+			}
+			.status {
+				font-size: 12px;
+				color: #425568;
+				gap: 12px;
+			}
+			#state {
+				min-height: 20px;
+			}
+			footer {
+				margin-top: 20px;
+				gap: 14px;
+			}
+			#render {
+				color: var(--paper);
+				background: var(--ink);
+				font-size: 16px;
+				padding: 14px 22px;
+				display: flex;
+				align-items: center;
+				gap: 24px;
+			}
+			#render:hover,
+			#play:hover {
+				background: var(--teal);
+			}
+			#render span {
+				color: var(--mint);
+				font-size: 19px;
+			}
+			#reset {
+				font-size: 14px;
+			}
+			@media (max-width: 720px) {
+				header {
+					height: 58px;
+				}
+				.brand {
+					font-size: 25px;
+				}
+				.meta {
+					font-size: 10px;
+				}
+				main {
+					display: block;
+					padding: 18px 0;
+				}
+				.preview {
+					max-width: 320px;
+					margin: auto;
+				}
+				.screen {
+					width: min(55vw, 26svh);
+					margin: auto;
+				}
+				.index {
+					display: none;
+				}
+				h1 {
+					text-align: center;
+					font-size: 32px;
+					margin: 16px 0;
+				}
+				.stamp {
+					padding: 0 8px;
+				}
+				#cues input {
+					font-size: 16px;
+				}
+				.track {
+					margin-top: 18px;
+				}
+				.status {
+					font-size: 11px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<div class="brand">
+				<svg aria-hidden="true" width="46" height="29" viewBox="0 0 46 29">
+					<path fill="#ff693c" d="M1 4L12 12 23 5 35 5 45 14 35 23 23 23 12 16 1 25 4 14Z" />
+					<path fill="#081c31" d="M23 5 25 0 32 5M33 10h4v4h-4zM15 14h12l-6 4z" /></svg
+				>Sardine
+			</div>
+			<div class="meta">On this device</div>
+		</header>
+		<main>
+			<section class="preview" aria-label="Video preview">
+				<div class="screen">
+					<video
+						playsinline
+						preload="auto"
+						aria-label="Ten animated fish compare the duration of ten Shorts"
+					></video>
+					<canvas width="720" height="1280"></canvas>
+				</div>
+				<div class="controls">
+					<button id="play" aria-label="Play">▶</button>
+					<input id="seek" type="range" min="0" max="539" step="1" value="0" aria-label="Frame" />
+					<output>0:00 / 0:18</output>
+				</div>
+			</section>
+			<section>
+				<p class="index">Study 01 &nbsp; / &nbsp; 720 × 1280 &nbsp; / &nbsp; 30 fps</p>
+				<h1>Ten Shorts. <i>Two giants.</i></h1>
+				<div class="row">
+					<h2>CAPTIONS</h2>
+					<div class="tools">
+						<button id="vtt" title="Save WebVTT subtitles">↓ VTT</button
+						><button id="json" title="Save edit recipe">↓ JSON</button>
+					</div>
+				</div>
+				<div id="cues"></div>
+				<div class="track" aria-hidden="true"></div>
+				<div class="status">
+					<span id="state" role="status">Loading video…</span><span id="count"></span>
+				</div>
+				<footer>
+					<button id="reset">Reset text</button><button id="render">Save MP4 <span>↓</span></button>
+				</footer>
+			</section>
+		</main>
+		<script type="module">
+			/* STUDIO */
+		</script>
+	</body>
+</html>
