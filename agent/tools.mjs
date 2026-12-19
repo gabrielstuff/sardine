@@ -79,7 +79,7 @@ export function createServer(backend) {
 		"draft",
 		"Turn a brief into an editable Studio recipe. Give one short sentence per scene. To reproduce a reference, supply its observed timing and palette. No network access or rendering.",
 		{
-			brief: z.string().trim().min(1).max(900),
+			brief: z.string().trim().min(1).max(studio.maxBriefLength),
 			look: z.enum(studio.looks).optional(),
 			aspect: z.enum(Object.keys(studio.formats)).optional(),
 			uhd: z.boolean().optional(),

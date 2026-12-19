@@ -1,6 +1,15 @@
 # Sardine
 
-Render a Short in your browser or run a video factory on Cloudflare. [Try the live JavaScript lab](https://sardine-lab.echo-null.workers.dev) and [compare the measured costs](docs/benchmarks.md).
+[Make your first video](https://sardine-lab.echo-null.workers.dev/) · [Download Studio for Cloudflare](https://sardine-lab.echo-null.workers.dev/sardine-studio.zip) · [Contribute](CONTRIBUTING.md)
+
+Sardine is an MIT-licensed toolkit for making short videos. Open Studio in desktop Chrome, press **Create example MP4** and play the result. Your device draws the frames and encodes the file. The hosted Studio needs no account.
+
+| Goal                    | Start here                                                                  | Requirements                                                   |
+| ----------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Make a film             | [Studio](https://sardine-lab.echo-null.workers.dev/)                        | Browser with H.264 encoding. AAC is optional for silent films. |
+| Host your own Studio    | [Upload the ZIP](#host-studio-on-cloudflare)                                | Free Cloudflare account                                        |
+| Automate local renders  | [Agent setup](#connect-your-agent)                                          | Node.js and FFmpeg                                             |
+| Run private server jobs | [Private Cloudflare setup](agent/README.md#use-your-own-cloudflare-account) | Workers Paid, R2 and Docker for deployment                     |
 
 ![Six portrait videos built with Sardine](docs/samples.png)
 
@@ -12,11 +21,43 @@ Render a Short in your browser or run a video factory on Cloudflare. [Try the li
 - **Photos** — Choose up to 16 JPEG, PNG, WebP or AVIF files. Move images with the arrows. Try six travel photos, six short lines, 12 seconds and **Photo collage**. Expect a moving full photo, two prints and a split view. The layout changes with the shape.
 - **Reference** — Select **Match a video link or file**. Paste a direct HTTPS video URL with cross-origin access or select a local clip. Studio estimates timing, palette, motion, transitions and pixel style. Add your own subject or images. For a social page, use your video file or copy the request for an agent that can view the post. Review the agent's edit plan before applying it.
 
-Select a scene number to check the layout. Choose **Shape**, **Size** and **Create MP4**, then save the MP4 and edit details. The JSON includes filenames and text. Keep your original photos in order. The browser does not upload them. A link contacts its video host. The site needs a working H.264 and AAC encoder. Large exports use more local memory.
+Click a scene number to preview it. Select **Shape**, **Size** and **Create MP4**. Save the MP4 before editing again. Large exports need more memory. Switch to a smaller size if the encoder fails. Turn off the soundtrack if your browser lacks AAC encoding.
+
+Use **Save project** to keep your work before rendering. **Open project** restores the JSON settings. For a collage, select the original files together when prompted. Sardine matches their names and restores their order. Give different photos unique filenames. Keep the originals and project together. JSON contains text, filenames and edit settings. The browser does not upload your files. Analysing a link contacts its host.
 
 Studio supports 9:16, 16:9, 4:3, 3:4, 1:1, 4:5, 9:10, 9.5:16 and 10:16, each at two sizes. For UHD choose 3840 × 2160 or 2160 × 3840. An 8-bit film uses a fixed grid and palette. Auto selects a WebGL 2 filter when available and falls back to CPU. The filter does not require a cloud GPU.
 
 Reference analysis samples six frames per second for up to 30 seconds. Shots need at least half a second. A moving camera or a brief flash can cause false cuts. The analysis does not copy frames, speech, titles or music. Select **Remove** to return to manual timing.
+
+## Host Studio on Cloudflare
+
+### With a browser
+
+1. Download the [Studio ZIP](https://sardine-lab.echo-null.workers.dev/sardine-studio.zip). Keep it zipped. The source archive from GitHub contains different files.
+2. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) in your own account. Select **Create application**, then **Get started** for Pages and **Drag and drop your files**.
+3. Choose a project name. Drop the ZIP and deploy it. Open the assigned `pages.dev` address, create the example MP4 and play it with sound.
+4. To update, create a new deployment inside the same Pages project and upload a new ZIP. Check the preview before promoting it.
+
+This uses [Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/). The five files fit the [Free plan limits](https://developers.cloudflare.com/pages/platform/limits/). No domain purchase, Docker, access token, storage bucket or paid Container is required. Cloudflare hosts the application. Each viewer supplies the render compute. A Direct Upload project cannot later switch to Git integration. Create a separate project if you want that workflow.
+
+### With source code and the Cloudflare CLI
+
+From the repository root, use Node 26 and npm. The first deployment command builds a site, prepares the same ZIP and runs a dry run. It does not publish or push Git changes.
+
+```sh
+npm ci
+npm run studio:deploy -- --name my-film-studio
+```
+
+Find the archive at `out/sardine-lab/sardine-studio.zip`. For a live Worker, choose an unused name and an explicit Cloudflare profile. Confirm the selected account. Enable a workers.dev subdomain for that account if necessary.
+
+```sh
+npx --offline cf auth create studio
+npx --offline cf auth whoami --profile studio
+npm run studio:deploy -- --profile studio --name my-film-studio --publish
+```
+
+Use the printed HTTPS address to try an export. The command stages only public assets in an isolated folder. It refuses to overwrite a Worker by name. To replace a Studio installation you control, repeat the publish command with `--update-url https://my-film-studio.YOUR-SUBDOMAIN.workers.dev`. An update replaces the active deployment. [Workers static asset requests are free](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). The [optional server renderer](https://developers.cloudflare.com/containers/platform/pricing/) needs Workers Paid. Root `npm run deploy` targets the separate clip importer.
 
 ## Connect your agent
 
@@ -33,7 +74,7 @@ The [agent guide](agent/README.md) covers the thirteen tools, narration, edits, 
 
 ## Render your first Short
 
-Choose a scene in the live lab. Select **Render MP4**, then save the film or its JSON report. Your browser creates the pictures and music. It needs H.264 and AAC support. Try current desktop Chrome. The static page never receives your rendered video.
+Choose a scene in the [render lab](https://sardine-lab.echo-null.workers.dev/?lab). Select **Render MP4**, then save the film or its JSON report. Your browser creates the pictures and music. It needs H.264 and AAC support. Try current desktop Chrome. The static page never receives your rendered video.
 
 To run the same scenes from a script, install Node 26 and FFmpeg with libx264 and ffprobe. Use the commands below. Each film lasts 12 seconds and has 360 pictures at 1080 × 1920.
 
@@ -52,6 +93,7 @@ Edit [sardine.config.json](sardine.config.json) for public settings. Keep secret
 
 | Section      | Purpose                                                                                                |
 | ------------ | ------------------------------------------------------------------------------------------------------ |
+| `studio`     | Aspect ratios, default duration, input limits, sampling rate and pixel palette                         |
 | `media`      | Frame rate and audio sample rate. Each frame must contain a whole number of samples.                   |
 | `portrait`   | Ordered scene IDs, section duration, output widths, preview width and keyframe interval                |
 | `landscape`  | Movie limits, encoder dimensions, cache revision and title palettes. The first palette is the default. |
@@ -150,7 +192,9 @@ The movie response gives the relative `path`, total `bytes`, `indexBytes`, timel
 
 ## Verify
 
-Install FFmpeg with libx264 and ffprobe for media verification. Set the local token as above. Keep the local server running for the last three commands.
+For Studio alone, run `npm ci` and `npm run studio:verify` with desktop Chrome installed. This tests the packaged app, including project recovery, cancellation and exports at all configured sizes. No Cloudflare login is required.
+
+For the full suite, install FFmpeg with libx264, ffprobe and Docker. Tests create a temporary local credential. Only the last three commands below require a running local importer and its development token.
 
 ```sh
 npm ci --prefix lab

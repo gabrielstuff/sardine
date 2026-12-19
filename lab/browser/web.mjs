@@ -4,12 +4,17 @@ import { films, paint, frames, fps } from "../films.mjs";
 import { previewResolution, resolutions, seconds } from "../domain/render-settings.mjs";
 
 const $ = (s) => document.querySelector(s);
-if (new URLSearchParams(location.search).has("studio")) {
+const query = new URLSearchParams(location.search);
+if (
+	query.has("studio") ||
+	(!query.has("lab") && !films.some((f) => "#" + f.id === location.hash))
+) {
 	await startStudio();
 } else {
 	startLab();
 }
 function startLab() {
+	document.title = "Sardine · Render lab";
 	const preview = $("canvas"),
 		player = $("video"),
 		progress = $("progress"),

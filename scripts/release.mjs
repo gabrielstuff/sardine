@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { stageStudio, workerInventory } from "./studio-site.mjs";
 import { deployment } from "./deployment-settings.mjs";
 
 const { agentWorker, labWorker, publicLabWorker } = deployment;
@@ -70,17 +71,7 @@ function release(args) {
 		});
 	}
 	const query = (...command) => JSON.parse(cloudflare(".", command, true));
-	const workers = [];
-	for (let page = 1; ; page++) {
-		const items = query("workers", "list", "--per-page", "100", "--page", String(page));
-		workers.push(...items);
-		if (
-			items.length < 100 ||
-			names.every((name) => workers.some((worker) => worker.name === name))
-		) {
-			break;
-		}
-	}
+	const workers = workerInventory(query);
 	verifyDestinations(workers, subdomain);
 	for (const name of [agentWorker, labWorker]) {
 		const secrets = query("workers", "secrets", "list", "--worker", name);
@@ -93,9 +84,7 @@ function release(args) {
 		const site = join(temp, publicLabWorker);
 		mkdirSync(site);
 		execFileSync("npm", ["run", "lab"], { stdio: "inherit" });
-		for (const asset of ["index.html", "app.js", "mediabunny-license.txt"]) {
-			copyFileSync(join("out/sardine-lab", asset), join(site, asset));
-		}
+		stageStudio(site);
 		const builds = new Map([
 			[agentWorker, "agent"],
 			[labWorker, "lab"],

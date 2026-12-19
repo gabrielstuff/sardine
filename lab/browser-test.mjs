@@ -1,3 +1,5 @@
+import { unzipSync } from "fflate";
+import { archiveName, siteFiles, siteDirectory } from "../scripts/studio-site.mjs";
 import { checkStudio } from "./studio-browser-test.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -5,9 +7,19 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { films, frames, fps } from "./films.mjs";
 import { resolutions, defaultResolution } from "./domain/render-settings.mjs";
-const supplied = process.argv[2];
+const allSizes = process.argv.includes("--all-sizes");
+const supplied = process.argv.slice(2).find((arg) => arg !== "--all-sizes");
 const target = supplied ? "out/hosted" : "out/browser";
 await mkdir(target, { recursive: true });
+async function localPackage() {
+	const entries = unzipSync(await readFile(siteDirectory + "/" + archiveName));
+	assert.deepEqual(Object.keys(entries).sort(), [...siteFiles].sort());
+	for (const [name, data] of Object.entries(entries)) {
+		assert.deepEqual(Buffer.from(data), await readFile(siteDirectory + "/" + name), name);
+	}
+	return entries;
+}
+const entries = supplied ? null : await localPackage();
 const server = createServer((req, res) => {
 	const script = req.url === "/app.js";
 	if (!script && req.url?.split("?")[0] !== "/") {
@@ -16,10 +28,17 @@ const server = createServer((req, res) => {
 		return;
 	}
 	res.setHeader("Content-Type", script ? "application/javascript" : "text/html");
-	readFile("out/sardine-lab/" + (script ? "app.js" : "index.html")).then(
-		(bytes) => res.end(bytes),
-		() => res.writeHead(500).end(),
-	);
+	for (const line of new TextDecoder()
+		.decode(entries._headers)
+		.split("\n\n")[0]
+		.split("\n")
+		.slice(1)) {
+		const colon = line.indexOf(":");
+		if (colon > 0) {
+			res.setHeader(line.slice(0, colon).trim(), line.slice(colon + 1).trim());
+		}
+	}
+	res.end(entries[script ? "app.js" : "index.html"]);
 });
 if (!supplied) {
 	await new Promise((resolve) => {
@@ -45,6 +64,9 @@ try {
 		}
 	});
 	const response = await page.goto(url);
+	await page.locator("#make").waitFor();
+	assert.match(await page.locator("#make").innerText(), /example/);
+	await page.locator("#studio-link").click();
 	assert.equal(response.status(), 200);
 	await page.waitForSelector("li button");
 	assert.equal(await page.locator("li button").count(), films.length);
@@ -91,7 +113,7 @@ try {
 	await page.locator("li button").first().click();
 	await page.screenshot({ path: target + "/mobile.png", fullPage: true, animations: "disabled" });
 	assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
-	await checkStudio(page, target);
+	await checkStudio(page, target, allSizes);
 	assert.deepEqual(errors, []);
 	await writeFile(
 		target + "/results.json",

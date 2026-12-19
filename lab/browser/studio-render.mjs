@@ -75,12 +75,17 @@ export function createRenderer(movie, images, backend = "auto", preview = false)
 		},
 	};
 }
-export async function exportMovie(movie, images, backend, onProgress) {
+export async function exportMovie(movie, images, backend, onProgress, signal) {
 	const renderer = createRenderer(movie, images, backend);
 	try {
 		const result = await encodeFrames(
-			{ ...renderer, filmId: "studio", audio: studioScore(movie, renderer.frames) },
+			{
+				...renderer,
+				filmId: "studio",
+				audio: movie.music ? studioScore(movie, renderer.frames) : null,
+			},
 			onProgress,
+			signal,
 		);
 		return { ...result, backend: renderer.backend };
 	} finally {

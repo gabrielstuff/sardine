@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vite-plus";
 
@@ -9,5 +10,10 @@ export default defineConfig(({ mode }) =>
 					environment: "node",
 				},
 			}
-		: { plugins: [cloudflareTest({ config: true })], test: { include: ["test/**/*.test.ts"] } },
+		: {
+				plugins: [
+					cloudflareTest({ config: true, miniflare: { bindings: { TOKEN: randomUUID() } } }),
+				],
+				test: { include: ["test/**/*.test.ts"] },
+			},
 );

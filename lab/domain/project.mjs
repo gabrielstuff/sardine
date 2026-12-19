@@ -1,0 +1,45 @@
+import { draftFilm, studio } from "./studio.mjs";
+import { parseEdit } from "./edit.mjs";
+
+// Rebuild from validated settings. Never execute or fetch anything from a project.
+export function readProject(value) {
+	const { brief, seconds, aspect, look, uhd, sound, reference, photos, photoCount } = value ?? {};
+	if (
+		typeof brief !== "string" ||
+		brief.length > studio.maxBriefLength ||
+		!Number.isFinite(seconds) ||
+		!Object.hasOwn(studio.formats, aspect) ||
+		!studio.looks.includes(look) ||
+		typeof uhd !== "boolean" ||
+		typeof sound !== "boolean" ||
+		!Array.isArray(photos) ||
+		photos.length !== photoCount ||
+		photos.some((name) => typeof name !== "string" || !name || name.length > 512)
+	) {
+		throw Error("Choose a Sardine project JSON file with its original photo names.");
+	}
+	const project = {
+		brief,
+		seconds,
+		aspect,
+		look,
+		uhd,
+		sound,
+		reference: reference === null ? null : parseEdit(reference),
+		photos,
+		photoCount,
+	};
+	draftFilm(project);
+	return project;
+}
+
+export function projectPhotos(names, selected) {
+	const available = [...selected];
+	return names.map((name) => {
+		const index = available.findIndex((file) => file.name === name);
+		if (index < 0) {
+			throw Error("Select the original photos together. Missing photo: " + name);
+		}
+		return available.splice(index, 1)[0];
+	});
+}

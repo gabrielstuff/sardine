@@ -103,27 +103,3 @@ export async function inspectVideo(source, signal, progress) {
 		}
 	}
 }
-export async function decodePhoto(file) {
-	if (
-		!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) ||
-		file.size > studio.maxPhotoBytes
-	) {
-		throw Error(
-			"Select JPEG, PNG, WebP or AVIF photos under " + studio.maxPhotoBytes / 1e6 + " MB.",
-		);
-	}
-	const source = await createImageBitmap(file);
-	const scale = Math.min(1, studio.maxPhotoEdge / Math.max(source.width, source.height));
-	if (scale === 1) {
-		return source;
-	}
-	try {
-		return await createImageBitmap(source, {
-			resizeWidth: Math.max(1, Math.round(source.width * scale)),
-			resizeHeight: Math.max(1, Math.round(source.height * scale)),
-			resizeQuality: "high",
-		});
-	} finally {
-		source.close();
-	}
-}

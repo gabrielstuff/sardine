@@ -1,6 +1,6 @@
 # Render lab
 
-[Open the hosted demo](https://sardine-lab.echo-null.workers.dev) or run these commands from the repository root with Node 26. The browser, Node and the Linux Container use the same JavaScript scenes. The separate Worker at the repository root links cached landscape footage.
+[Open the hosted demo](https://sardine-lab.echo-null.workers.dev/?lab) or run these commands from the repository root with Node 26. The browser, Node and the Linux Container use the same JavaScript scenes. The separate Worker at the repository root links cached landscape footage.
 
 ## Use the public demo
 
@@ -19,7 +19,7 @@ npm run lab:verify -- out/browser out/native
 
 The browser test uses an installed Chrome via Playwright. Set `CHROME_CHANNEL` for another compatible installation. The local encoder needs FFmpeg with libx264. Verification also needs ffprobe. The Node path measures process CPU plus FFmpeg CPU. A Linux cgroup counter can include other processes on a shared host.
 
-Pick one scene with `npm run lab:server -- reef`. Find every available ID in `portrait.sceneIds` in [sardine.config.json](../sardine.config.json). The static bundle goes into `out/sardine-lab/`. Serve that directory on localhost or HTTPS. For Cloudflare static hosting, copy its three files to a clean directory outside any Worker project. Choose a unique directory name, enter it and use `cf deploy . --dry-run` before `cf deploy .`. The directory name becomes the Worker name. A live deployment can replace an existing site.
+Pick one scene with `npm run lab:server -- reef`. Find every available ID in `portrait.sceneIds` in [sardine.config.json](../sardine.config.json). The static bundle goes into `out/sardine-lab/`. Serve that directory on localhost or HTTPS. Use the [Studio upload guide](../README.md#host-studio-on-cloudflare) for a public installation. Studio opens at the site root. The six demo scenes remain available at `/?lab`.
 
 ## Add or remove a scene
 

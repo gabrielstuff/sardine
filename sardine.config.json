@@ -18,6 +18,7 @@
 		"defaultAspect": "9:16",
 		"defaultSeconds": 12,
 		"maxPhotos": 16,
+		"maxBriefLength": 900,
 		"maxPhotoBytes": 24000000,
 		"maxPhotoEdge": 2560,
 		"maxSeconds": 30,

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { films } from "./films.mjs";
 import { studio, fps } from "./domain/studio.mjs";
 
-export async function checkStudio(page, target) {
+export async function checkStudio(page, target, allSizes) {
 	const requests = [];
 	page.on("request", (r) => {
 		if (r.method() !== "GET") {
@@ -13,7 +13,13 @@ export async function checkStudio(page, target) {
 	await page.locator("#studio-link").click();
 	const field = (id) => page.locator("#" + id);
 	await page.waitForFunction(() => document.querySelector("#film-info")?.textContent);
-	assert.equal(await field("make").isDisabled(), true);
+	assert.equal(await field("make").isEnabled(), true);
+	await field("length").fill("24");
+	await field("make").click();
+	await field("cancel").click();
+	await page.waitForFunction(() => !document.querySelector("#make").disabled);
+	assert.match(await field("state").innerText(), /cancelled/);
+	assert.equal(await page.locator("#links a").count(), 0);
 	await field("brief").fill("Un coucher de soleil sur la mer");
 	assert.equal(await field("make").isEnabled(), true);
 	await field("size").selectOption("uhd");
@@ -42,6 +48,10 @@ export async function checkStudio(page, target) {
 	assert.equal(await field("shape").inputValue(), "1:1");
 	assert.equal(await field("length").isDisabled(), true);
 	await field("clear-reference").click();
+	await field("video-file").setInputFiles(target + "/" + films[0].id + ".mp4");
+	await field("cancel-read").click();
+	await page.waitForFunction(() => !document.querySelector("#read-url").disabled);
+	assert.match(await field("feedback").innerText(), /cancelled/);
 	await field("video-file").setInputFiles(target + "/" + films[0].id + ".mp4");
 	await field("clear-reference").waitFor();
 	assert.equal(await field("shape").inputValue(), "9:16");
@@ -77,5 +87,48 @@ export async function checkStudio(page, target) {
 	await page.getByLabel("Remove photo 1").click();
 	assert.equal(await page.locator(".thumb").count(), 1);
 	assert.equal(await page.locator("#links a").count(), 0);
+	await field("project-file").setInputFiles(target + "/studio.json");
+	await field("restore").waitFor();
+	await field("originals").setInputFiles(target + "/lab.png");
+	await field("project-error").waitFor();
+	assert.match(await field("project-error").innerText(), /mobile.png/);
+	assert.equal(await page.locator(".thumb").count(), 1);
+	await field("originals").setInputFiles([target + "/lab.png", target + "/mobile.png"]);
+	await field("restore").waitFor({ state: "hidden" });
+	assert.equal(
+		await page.locator(".thumb canvas").first().getAttribute("aria-label"),
+		"mobile.png",
+	);
+	assert.equal(await page.locator(".thumb").count(), 2);
+	await field("sound").uncheck();
+	await field("make").click();
+	await page.waitForFunction(() => !document.querySelector("#make").disabled);
+	assert.match(await field("state").innerText(), /silent$/);
+	assert.equal(await page.locator("#links a").count(), 2);
+	if (allSizes) {
+		await field("back").click();
+		await field("sound").check();
+		await field("length").fill("1");
+		const reports = [];
+		for (const [shape, [width, height]] of Object.entries(studio.formats)) {
+			for (const factor of [1, 2]) {
+				await field("shape").selectOption(shape);
+				await field("size").selectOption(factor === 1 ? "hd" : "uhd");
+				await field("make").click();
+				await page.waitForFunction(() => !document.querySelector("#make").disabled, null, {
+					timeout: 60_000,
+				});
+				assert.equal(await page.locator("#links a").count(), 2, await field("state").innerText());
+				await page.waitForFunction(() => document.querySelector("video").readyState >= 2);
+				const result = await page
+					.locator("video")
+					.evaluate((video) => [video.videoWidth, video.videoHeight]);
+				assert.deepEqual(result, [width * factor, height * factor]);
+				reports.push({ shape, width: result[0], height: result[1] });
+				await field("back").click();
+			}
+		}
+		process.stdout.write(JSON.stringify({ studio: reports }) + "\n");
+	}
 	assert.deepEqual(requests, []);
 }
