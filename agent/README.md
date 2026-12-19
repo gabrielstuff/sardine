@@ -1,0 +1,100 @@
+# Sardine for agents
+
+Sardine runs the same composition code and tools over [MCP standard input and output or Streamable HTTP](https://modelcontextprotocol.io/specification/latest/basic/transports). Choose one server for a project. A local ID refers to files under `~/.sardine` or `SARDINE_HOME`. A Cloudflare ID refers to that deployment's private R2 bucket. Keep the recipe and original narration for transfer between servers.
+
+## First run
+
+Run commands in the repository root with Node 26, FFmpeg, libx264 and ffprobe. No npm release is required.
+
+```sh
+npm ci
+npx --offline sardine init --local
+npx --offline sardine render examples/pulse.json --local --output pulse.mp4
+```
+
+Setup detects Codex and Claude Code, renders a nine-second sample through MCP, then links the skill and registers the server. It prefers Codex. Use `--claude` for Claude Code or `--no-register` to skip both changes. It preserves conflicting registrations and skills. Keep this checkout in place. Start a new agent session. To remove the Codex connection use `codex mcp remove sardine` and remove only the installed Sardine skill link.
+
+For another client use `node` as the command with the absolute path to `agent/cli.mjs` and `mcp` as separate arguments. The process reserves standard output for MCP. Give the client a PATH that includes FFmpeg. For clients without MCP, run the CLI or import [client.mjs](client.mjs). CLI render uses local FFmpeg when available. Its automatic cloud fallback requires an endpoint, a bearer token and a positive `--max-usd` allowance. Specify `--local` to keep files on this device. Specify `--cloud` to choose remote processing.
+
+## Make one cut
+
+Start with the [example](../examples/pulse.json). Each shot has a unique ID and duration in seconds. Use a catalog animation with captions, or specify an original title, body, graphic and layers. Layer centers and sizes use fractions of the frame. Layer times are relative to the shot. The end time is exclusive. A shot rounds to a whole frame. The audio track uses one continuous sample clock. An optional MIDI note changes the score at each cut.
+
+| MCP tool             | Input and result                                                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sardine_catalog`    | Read scene IDs, execution target and limits.                                                                                                                                          |
+| `sardine_validate`   | Check `recipe` before storing it. Get frame ranges and issues. Invalid structure returns a tool error.                                                                                |
+| `sardine_create`     | Store `recipe` and get its immutable `id`.                                                                                                                                            |
+| `sardine_get`        | Fetch the normalized recipe by `id`. Edit the full list and create again to reorder, add or delete shots.                                                                             |
+| `sardine_preview`    | Supply `id` and zero-based `frame` for a JPEG.                                                                                                                                        |
+| `sardine_storyboard` | Supply `id` for sample images in timeline order.                                                                                                                                      |
+| `sardine_review`     | Inspect an `id` for contrast, bounds, reading pace, blank or still pictures and abrupt changes. Set `repair` to fix contrast and bounds in a copy. Inspect the returned image and ID. |
+| `sardine_edit`       | Supply `id`, `shotId` and a `changes` object. Replace layers as a list.                                                                                                               |
+| `sardine_compare`    | Supply `before` and `after` IDs. Compare paired midpoint frames and changed fields.                                                                                                   |
+| `sardine_estimate`   | Count missing segments and frames by `id`. Read the projected compute cost.                                                                                                           |
+| `sardine_render`     | Supply `id`, optional `parallelism` and a cloud allowance. Save the returned `jobId`.                                                                                                 |
+| `sardine_status`     | Poll `jobId` until complete or failed. Check completed tasks, timestamps and the output path.                                                                                         |
+
+Results use a JSON text block and, for image tools, a JPEG image block. Review samples can miss a single bad frame or a collision between layers. Inspect critical cuts and the exported MP4. The example uses original motion graphics. It has no dependency on a generative service. The [older clip importer](../README.md#reuse-encoded-shots) is a separate API.
+
+To add speech, convert an authorized recording and store it on the target server. Add `--cloud` to the voice command for a remote project. Put the returned `voice` ID in the recipe. A long recording fails validation at creation. Use `music: 0` for narration alone.
+
+```sh
+ffmpeg -i narration.m4a -ar 48000 -ac 1 -c:a pcm_s16le narration.wav
+npx --offline sardine voice narration.wav
+```
+
+## Use your own Cloudflare account
+
+Use one trusted operator for each installation. The same bearer can access every movie and spend on every job. Keep the bucket private. Choose a unique `cloudflare.agentWorker` in [sardine.config.json](../sardine.config.json). The [Container service](https://developers.cloudflare.com/containers/platform/pricing/) needs Workers Paid. Use a Docker daemon and a signed-in Cloudflare CLI profile.
+
+```sh
+npm ci --prefix agent
+(umask 077 && node -e 'require("node:fs").writeFileSync("agent/.env.production","TOKEN="+require("node:crypto").randomBytes(32).toString("hex")+"\n",{flag:"wx"})')
+(cd agent && ../node_modules/.bin/cf deploy --dry-run)
+(cd agent && ../node_modules/.bin/cf deploy --secrets-file .env.production)
+```
+
+Append `/mcp` to the deployed HTTPS origin for `SARDINE_URL`. Store the bearer value securely. The following commands register a second Codex server and run a paid example. The Codex process needs the same environment variable at startup. The registration stores only its name.
+
+```sh
+export SARDINE_URL=https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/mcp
+export SARDINE_TOKEN="$(node --env-file=agent/.env.production -p 'process.env.TOKEN')"
+npx --offline sardine init --cloud --max-usd 0.02
+npx --offline sardine render examples/pulse.json --cloud --max-usd 0.02 --output cloud.mp4
+```
+
+Other clients can use the same endpoint with a bearer from their own secret store. Use HTTPS POST with a content length. GET on the MCP route returns 405. A completed cloud job gives a relative MP4 path. Download it from the same origin with the bearer header. The CLI handles this with `--output` and refuses to overwrite an existing file. Never put a token in the URL or in a prompt. Restrict local development to loopback.
+
+## Control work and cost
+
+- The [composition domain](domain/composition.mjs) validates the same schema for both servers. The default is 720 × 1280 at 30 fps. Current limits are 48 shots, 180 seconds, 96 segments, 2,073,600 pixels per frame and 40 MB per file. Use even dimensions and a frame rate that divides the audio sample rate. The four bundled DejaVu faces cover a limited set of scripts. Review glyphs for your language.
+- Each visual key includes dimensions, frame rate, renderer revision, shot timing, shot graphics and visible layers. It excludes position in the film, shot ID, music and speech. A three-second segment starts with an independent frame. A timed overlay change invalidates only the affected segments. The background is redrawn inside those segments. Reordering or changing sound reuses the encoded video. FFmpeg copies H.264 in order and encodes one continuous AAC track. Identical exports also skip assembly.
+- A [Durable Object alarm](https://developers.cloudflare.com/durable-objects/api/alarms/) starts each cloud job. Up to three named encoder objects share a queue of missing work with expensive segments first. Their Containers have no internet access or R2 credentials. The Worker streams private video segments to the assembler. Each call shuts down its Container. A busy lane can reject overlapping jobs. Submit one job at a time. A failed job retains completed segments for an explicit retry. The local process uses up to two concurrent FFmpeg tasks per job.
+- Supply `maxUsd` for each cloud image tool and each uncached cloud render. The scheduler rejects a render when estimated compute exceeds the allowance. It divides the allowance among missing segments and assembly using [published resource rates](https://developers.cloudflare.com/containers/platform/pricing/), reserves shutdown time and sets a deadline. This limits dispatch. Actual charges can differ due to startup, shutdown, storage, requests, network, subscription and allowances. The server has no cumulative account cap. Set a retention policy for R2 and remove old local cache files when idle. Estimates use scheduling weights and an approximate time model. Measure your own jobs.
+- Change the public settings in [one configuration file](../sardine.config.json). Bump `agent.revision` after changing pixel generation, codecs, fonts or audio. Redeploy after a change. The agent and the existing lab share the scene registry, music utilities and price calculations. Add or remove a scene through the [lab guide](../lab/README.md#add-or-remove-a-scene). Scheduling weights are optional. The Node package lock pins the canvas and [DejaVu fonts](https://www.npmjs.com/package/dejavu-fonts-ttf). Keep their licenses when distributing the Container.
+
+## What the tests measured
+
+On 19 December 2026, the same nine-second [example](../examples/pulse.json) took 1.70 seconds on the development Mac and 22.47 seconds on Cloudflare immediately after deployment. Both jobs started with no cached video. The cloud job dispatched three simultaneous tasks, then spent 8.30 seconds on assembly and storage. These are individual job times. They exclude client setup and download. A repeat on each target reused the final file.
+
+Both exports decoded to 270 frames at 720 × 1280 with nine seconds of AAC. FFmpeg measured an overall structural similarity score of 0.9988 across the two videos. Different FFmpeg versions can produce different bytes.
+
+The separate three-second HTTP test took 4.57 seconds for 72 frames. Editing one title took 4.11 seconds and encoded 36 frames. In a six-second local test, muting the score preserved the H.264 stream byte for byte. Changing a timed text layer in a new project encoded only frames 90 through 179.
+
+Use local rendering for short interactive edits. Container startup and assembly can cost more time than encoding. The nine-second cloud compute estimate was $0.00086. That estimate does not include observed cold-start variance. No invoice or resource counters were used for this run. Benchmark longer projects before selecting a parallelism level.
+
+## Verification
+
+```sh
+npm ci --prefix lab
+npm ci --prefix agent
+npm run check
+npm run test:lab
+npm run agent:smoke
+npm run agent:build
+```
+
+For the full original Worker suite also set up the [root development variables](../README.md) and Docker, then run `npm test -- --run`. To test the HTTP endpoint locally, create an ignored `agent/.dev.vars` with its own random `TOKEN`, then run `npm run agent:dev -- --port 15276`. In another terminal run `node --env-file=agent/.dev.vars agent/test/smoke.mjs http://localhost:15276/mcp`. To test your deployed endpoint, set `SARDINE_TOKEN` and run `npm run agent:smoke -- "$SARDINE_URL"`. The remote test allows up to $0.015 per paid request across six requests.
+
+The [integration test](test/smoke.mjs) exercises every tool with the official SDK. It tests a real WAV import, immutability, automatic repair, overlapping dispatch, partial reuse, repeat exports, H.264 and AAC decoding, and remote authorization. Look under `out/mcp-*` for videos, contact sheets and job records. Test credentials and media stay outside Git.

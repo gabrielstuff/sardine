@@ -2,6 +2,9 @@
 	"name": "sardine",
 	"private": true,
 	"license": "MIT",
+	"bin": {
+		"sardine": "./agent/cli.mjs"
+	},
 	"type": "module",
 	"scripts": {
 		"factory": "node --env-file-if-exists=.dev.vars examples/factory.mjs",
@@ -11,7 +14,7 @@
 		"dev": "cf dev",
 		"build": "cf build",
 		"deploy": "cf deploy",
-		"check": "cf workers types && (cd lab && cf workers types) && vp check && tsc -p lab/tsconfig.json --noEmit",
+		"check": "cf workers types && (cd lab && cf workers types) && (cd agent && cf workers types) && vp check && tsc -p lab/tsconfig.json --noEmit",
 		"format": "vp fmt",
 		"test": "npm run test:lab && vp test",
 		"test:lab": "vp test --mode lab --run",
@@ -23,13 +26,23 @@
 		"lab:verify": "node lab/verify.mjs",
 		"lab:usage": "node lab/usage.mjs",
 		"lab:report": "node lab/report.mjs",
-		"lab:dev": "vp dev --mode lab"
+		"lab:dev": "vp dev --mode lab",
+		"sardine": "node agent/cli.mjs",
+		"mcp": "node agent/cli.mjs mcp",
+		"agent:build": "cd agent && cf build",
+		"agent:dev": "cd agent && cf dev",
+		"agent:smoke": "node agent/test/smoke.mjs"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/sdk": "1.32.3",
+		"@napi-rs/canvas": "1.2.1",
+		"dejavu-fonts-ttf": "2.37.3",
+		"zod": "4.6.7"
 	},
 	"devDependencies": {
 		"@cloudflare/oxlint-config": "0.3.0",
 		"@cloudflare/vite-plugin": "^2.0.0",
 		"@cloudflare/vitest-plugin": "^1.8.3",
-		"@napi-rs/canvas": "1.2.1",
 		"cf": "^1.2.0",
 		"mediabunny": "1.66.8",
 		"playwright-core": "1.66.1",

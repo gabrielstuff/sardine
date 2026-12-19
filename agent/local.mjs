@@ -1,0 +1,86 @@
+import { homedir } from "node:os";
+import { mkdir, readFile, rename, writeFile, stat } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { readVoice } from "./domain/voice.mjs";
+import { voicePath, localStatusStore, publicStatus } from "./jobs.mjs";
+import { preview, storyboard } from "./engine/picture.mjs";
+import { encodeChunk, assemble } from "./engine/render.mjs";
+
+export function localBackend(
+	directory = process.env.SARDINE_HOME ?? resolve(homedir(), ".sardine"),
+) {
+	const root = resolve(directory);
+	const location = (path) => resolve(root, path);
+	const store = {
+		async put(path, data) {
+			const file = location(path);
+			await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+			const temporary = file + "." + crypto.randomUUID();
+			await writeFile(temporary, data, { mode: 0o600 });
+			await rename(temporary, file);
+		},
+		async has(path) {
+			try {
+				await stat(location(path));
+				return true;
+			} catch (error) {
+				if (error.code === "ENOENT") {
+					return false;
+				}
+				throw error;
+			}
+		},
+		async read(path) {
+			try {
+				return await readFile(location(path));
+			} catch (error) {
+				if (error.code === "ENOENT") {
+					throw new Error("Unknown Sardine ID", { cause: error });
+				}
+				throw error;
+			}
+		},
+		async json(path) {
+			return JSON.parse((await this.read(path)).toString());
+		},
+	};
+	const status = localStatusStore(store);
+	return {
+		cloud: false,
+		store,
+		location,
+		image: ({ movie, frame, other }) =>
+			frame === undefined ? storyboard(movie, other) : preview(movie, frame),
+		chunk: encodeChunk,
+		async assemble(movie, keys) {
+			async function* chunks() {
+				for (const key of keys) {
+					yield await store.read(key);
+				}
+			}
+			const pcm = movie.voice ? readVoice(await store.read(voicePath(movie.voice))) : undefined;
+			return assemble(movie, chunks(), pcm);
+		},
+		status: async (id) => publicStatus(await status.load(id)),
+		async submit(job) {
+			await status.save(job);
+			if (job.state === "queued") {
+				const worker = spawn(
+					process.execPath,
+					[fileURLToPath(new URL("./run-local.mjs", import.meta.url)), job.jobId],
+					{
+						detached: true,
+						stdio: "ignore",
+						env: { ...process.env, SARDINE_HOME: root },
+					},
+				);
+				await once(worker, "spawn");
+				worker.unref();
+			}
+			return job;
+		},
+	};
+}

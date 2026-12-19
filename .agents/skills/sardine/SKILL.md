@@ -1,0 +1,49 @@
+---
+name: sardine
+description: Create, inspect, edit and export videos with Sardine. Use for agent-made Shorts, motion graphics, data stories, narration timing, visual checks, incremental renders, and local or Cloudflare MCP jobs.
+---
+
+# Make a video with Sardine
+
+Use the Sardine MCP tools. Start with `sardine_catalog` to see the available scenes, limits and execution target. Keep the same server for a complete job. IDs refer to storage on that server. Use the local server unless the user approves remote processing and its cost. Keep tokens out of prompts and files.
+
+## Plan the story
+
+1. Write one sentence with the point of the film. Identify the viewer, the format and the action or idea to remember. Use the user's facts. Label examples and estimates.
+2. Open with a visible question, change or consequence. Show the explanation in the next shot. Finish with the answer. Give each shot a short, stable ID. Repeat a color or movement across cuts to connect them.
+3. Set a reading time. Aim for two to three words per second. Allow time to look at the image. Keep headings to two lines. Use the center of the portrait frame for key facts. Check that platform controls will leave them visible. Use high contrast. Supply chart values only from known data.
+4. Choose one movement per idea. Use an existing scene for a moving camera. Use custom graphics and normalized layers for directed movement. Set a layer's center, size, `start`, `end`, `toX` and `toY`. The renderer eases movement. For a bounce, split the path at impact and shorten each rebound. Maintain the direction of travel across a cut. Match perspective and gravity. Inspect contact frames. The renderer has no physics simulation or arbitrary 3D camera.
+5. Set music gain and MIDI notes. The score starts a beat every half second from the start of each shot. At 30 fps this gives 15 frames per beat. Place cuts, flashes and stressed words on the intended frames. Import narration as mono 48 kHz signed 16-bit PCM WAV with the CLI voice command. Put its returned ID in `voice`. Keep speech inside the timeline. Use timed text layers for words and `caption` for one complete shot. Check spelling and listen for drift at the end.
+
+## Compose and inspect
+
+Call `sardine_validate` and then `sardine_create` with a recipe like this.
+
+```json
+{
+	"recipe": {
+		"title": "The clock",
+		"shots": [
+			{
+				"id": "question",
+				"seconds": 3,
+				"title": "Where is the beat?",
+				"graphic": "wave",
+				"note": 45
+			},
+			{ "id": "answer", "seconds": 3, "title": "Every half second", "graphic": "orbit", "note": 52 }
+		]
+	}
+}
+```
+
+- Save the returned `id`. Use `sardine_get` for the canonical recipe. For a catalog shot, set `scene` and use captions or layers. For custom art, omit `scene`. Use six-digit hex colors. Use even dimensions. Check the returned frame boundaries after rounding.
+- Call `sardine_storyboard` or `sardine_review`. Look at the images. Check hierarchy, clipping, chart scales, contrast, legibility, static frames, flashes, continuity and the final reveal. Preview critical frames with `sardine_preview` using a zero-based frame number. Inspect both sides of each important cut. A clean detector result cannot prove visual quality.
+- Use `sardine_review` with `repair: true` for contrast and offscreen layers. Record the new ID. Use `sardine_edit` with the current ID, `shotId` and `changes` to correct pacing, wording or movement. Supply the entire layer list when replacing it. For reordered shots or audio changes, call get, revise the recipe, then create. Compare versions with `sardine_compare` and inspect the new storyboard again. Preserve the previous ID.
+
+## Export and verify
+
+- Call `sardine_estimate` on the selected ID. Explain how many segments need work. Reuse unchanged scenes and dimensions across projects. An audio edit only requires assembly. Local processing avoids Cloudflare compute fees.
+- Cloud previews, reviews, comparisons and exports can start paid Containers. Set a positive `maxUsd` for each call and subtract each allocation from the approved total. An allowance controls dispatch time. Actual billing also depends on shutdown, storage, other services and the subscription. Never retry a paid call without remaining authorization.
+- Submit `sardine_render` once. Poll `sardine_status` with the job ID until complete or failed. Report real progress. On failure check the message and estimate again before resubmission. Use the returned file path. For cloud output, use the same authenticated origin. Never send credentials to an output URL on another host.
+- Decode the final MP4 with FFmpeg. Use ffprobe to check H.264, AAC, dimensions, frames and duration. Inspect exported frames and listen to the soundtrack if possible. State which checks ran. Return the MP4, recipe ID, measured time and any remaining issues. Separate estimates from measured charges.

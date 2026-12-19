@@ -1,0 +1,105 @@
+{
+	"title": "The beat between frames",
+	"width": 720,
+	"height": 1280,
+	"fps": 30,
+	"music": 0.34,
+	"shots": [
+		{
+			"id": "signal",
+			"label": "01   /   SOUND",
+			"title": "Can you see a beat?",
+			"graphic": "wave",
+			"body": "Listen for the pulse.",
+			"seconds": 3,
+			"note": 45,
+			"background": "#14153A",
+			"accent": "#FFA76F"
+		},
+		{
+			"id": "clock",
+			"label": "02   /   TIME",
+			"title": "Two beats per second",
+			"graphic": "orbit",
+			"body": "Count the flashes.",
+			"seconds": 3,
+			"note": 52,
+			"background": "#153636",
+			"accent": "#BCF26A",
+			"layers": [
+				{
+					"type": "circle",
+					"color": "#FFF5DA",
+					"x": 0.5,
+					"y": 0.53,
+					"width": 0.05,
+					"height": 0.05,
+					"start": 0,
+					"end": 0.15
+				},
+				{
+					"type": "circle",
+					"color": "#FFF5DA",
+					"x": 0.5,
+					"y": 0.53,
+					"width": 0.05,
+					"height": 0.05,
+					"start": 0.5,
+					"end": 0.65
+				},
+				{
+					"type": "circle",
+					"color": "#FFF5DA",
+					"x": 0.5,
+					"y": 0.53,
+					"width": 0.05,
+					"height": 0.05,
+					"start": 1,
+					"end": 1.15
+				},
+				{
+					"type": "circle",
+					"color": "#FFF5DA",
+					"x": 0.5,
+					"y": 0.53,
+					"width": 0.05,
+					"height": 0.05,
+					"start": 1.5,
+					"end": 1.65
+				},
+				{
+					"type": "circle",
+					"color": "#FFF5DA",
+					"x": 0.5,
+					"y": 0.53,
+					"width": 0.05,
+					"height": 0.05,
+					"start": 2,
+					"end": 2.15
+				},
+				{
+					"type": "circle",
+					"color": "#FFF5DA",
+					"x": 0.5,
+					"y": 0.53,
+					"width": 0.05,
+					"height": 0.05,
+					"start": 2.5,
+					"end": 2.65
+				}
+			]
+		},
+		{
+			"id": "count",
+			"label": "03   /   PICTURE",
+			"title": "Fifteen frames per beat",
+			"graphic": "bars",
+			"values": [15, 30, 45, 60],
+			"body": "At 30 frames per second",
+			"seconds": 3,
+			"note": 57,
+			"accent": "#FFBA91",
+			"transition": "fade"
+		}
+	]
+}

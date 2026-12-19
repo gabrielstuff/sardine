@@ -1,0 +1,289 @@
+import { z } from "zod";
+import settings from "../../sardine.config.json" with { type: "json" };
+import { sceneIds } from "../../lab/domain/render-settings.mjs";
+
+export const limits = settings.agent;
+export const { audioSampleRate: sampleRate, framesPerSecond: defaultFps } = settings.media;
+if (
+	![
+		limits.chunkSeconds,
+		limits.localMaxParallel,
+		limits.maxParallel,
+		limits.maxChunks,
+		limits.reviewSamples,
+	].every((value) => Number.isSafeInteger(value) && value > 0)
+) {
+	throw new Error("Invalid scheduling or review settings");
+}
+export const assetId = z.string().regex(/^[0-9a-f]{64}$/);
+export const shotId = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const ratio = z.number().min(0).max(1);
+const time = z.number().min(0).max(limits.maxSeconds);
+const label = z
+	.string()
+	.trim()
+	.min(1)
+	.max(180)
+	.regex(/^[^\p{C}]+$/u);
+const dimension = z.number().int().min(180).max(3840).multipleOf(2);
+const overlay = z
+	.strictObject({
+		type: z.enum(["text", "circle", "box"]),
+		text: label.optional(),
+		x: ratio,
+		y: ratio,
+		toX: ratio.optional(),
+		toY: ratio.optional(),
+		width: ratio.min(0.01),
+		height: ratio.min(0.01),
+		color: hex,
+		start: time.optional(),
+		end: time.optional(),
+	})
+	.describe(
+		"Normalized center and size. Times in seconds within this shot. Optional eased motion to toX, toY.",
+	);
+export const shotSchema = z.strictObject({
+	id: shotId,
+	seconds: time.positive(),
+	scene: z
+		.enum(sceneIds)
+		.optional()
+		.describe("Trusted catalog animation. Omit for a custom graphic."),
+	title: label.optional(),
+	body: label.optional(),
+	label: label.optional(),
+	caption: label.optional(),
+	graphic: z.enum(["orbit", "bars", "wave", "none"]).optional(),
+	values: z.array(z.number().positive().max(1e6)).min(1).max(12).optional(),
+	background: hex.optional(),
+	ink: hex.optional(),
+	accent: hex.optional(),
+	layers: z.array(overlay).max(24).optional(),
+	transition: z.enum(["cut", "fade"]).optional(),
+	note: z.number().int().min(28).max(84).optional(),
+});
+export const shotChanges = shotSchema.omit({ id: true }).partial();
+export const recipeSchema = z.strictObject({
+	title: label,
+	width: dimension.optional(),
+	height: dimension.optional(),
+	fps: z.number().int().min(12).max(60).optional(),
+	shots: z.array(shotSchema).min(1).max(limits.maxShots),
+	music: ratio.optional().describe("Gain from 0 to 1. Zero mutes the score."),
+	voice: assetId.optional().describe("ID of a previously imported mono WAV narration."),
+});
+export function compose(input) {
+	const recipe = recipeSchema.parse(input);
+	const {
+		width = limits.defaultWidth,
+		height = limits.defaultHeight,
+		fps = defaultFps,
+		music = 0.36,
+	} = recipe;
+	if (width * height > limits.maxPixels || sampleRate % fps !== 0) {
+		throw new Error(
+			"Use at most " + limits.maxPixels + " pixels and an fps that divides " + sampleRate,
+		);
+	}
+	const seen = new Set();
+	let totalFrames = 0;
+	const shots = recipe.shots.map((shot) => {
+		if (seen.has(shot.id)) {
+			throw new Error("Duplicate shot ID " + shot.id);
+		}
+		seen.add(shot.id);
+		const frames = Math.round(shot.seconds * fps);
+		if (frames < 1) {
+			throw new Error("Shot shorter than one frame: " + shot.id);
+		}
+		if (
+			shot.scene &&
+			[
+				shot.title,
+				shot.body,
+				shot.label,
+				shot.graphic,
+				shot.values,
+				shot.background,
+				shot.ink,
+				shot.accent,
+			].some((v) => v !== undefined)
+		) {
+			throw new Error(
+				"Use caption or layers over a catalog scene. Use title, body and graphics on a custom shot.",
+			);
+		}
+		if (!shot.scene && !shot.title && !shot.layers?.length) {
+			throw new Error("Custom shots require a title or layers");
+		}
+		if (shot.values && shot.graphic !== "bars") {
+			throw new Error("Values require bars");
+		}
+		for (const layer of shot.layers ?? []) {
+			const start = layer.start ?? 0,
+				end = layer.end ?? shot.seconds;
+			if (
+				end > shot.seconds ||
+				end <= start ||
+				Math.ceil(start * fps) >= Math.min(frames, Math.ceil(end * fps))
+			) {
+				throw new Error("Empty or invalid layer time in " + shot.id);
+			}
+			if ((layer.type === "text") !== Boolean(layer.text)) {
+				throw new Error("Only text layers require text");
+			}
+		}
+		totalFrames += frames;
+		return shot;
+	});
+	if (totalFrames > limits.maxSeconds * fps) {
+		throw new Error("Composition too long");
+	}
+	// Serialize omitted defaults in the same order as explicit ones.
+	const movie = recipeSchema.parse({ ...recipe, shots, width, height, fps, music });
+	if (JSON.stringify(movie).length > 60_000) {
+		throw new Error("Composition exceeds 60,000 characters");
+	}
+	if (segments(movie).length > limits.maxChunks) {
+		throw new Error("Too many segments");
+	}
+	return movie;
+}
+export function timeline(movie) {
+	let start = 0;
+	return movie.shots.map((shot) => {
+		const frames = Math.round(shot.seconds * movie.fps);
+		const item = { shot, start, frames, end: start + frames };
+		start += frames;
+		return item;
+	});
+}
+export function frameCount(movie) {
+	return timeline(movie).at(-1).end;
+}
+export function segments(movie) {
+	const output = [];
+	const step = limits.chunkSeconds * movie.fps;
+	for (const { shot, frames } of timeline(movie)) {
+		for (let from = 0; from < frames; from += step) {
+			const count = Math.min(step, frames - from);
+			// Only include visible layers. Audio and shot position never affect cached pixels.
+			const { id, note: _note, layers, ...visual } = shot;
+			const visible = layers?.filter(
+				(layer) =>
+					Math.ceil((layer.start ?? 0) * movie.fps) < from + count &&
+					(layer.end ?? shot.seconds) * movie.fps > from,
+			);
+			output.push({
+				shotId: id,
+				from,
+				count,
+				frames,
+				visual: { ...visual, layers: visible ?? [] },
+			});
+		}
+	}
+	return output;
+}
+export async function hash(bytes) {
+	const data = typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes;
+	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+	return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+export const movieId = (movie) => hash(JSON.stringify(movie));
+export async function plan(movie, hasChunk) {
+	const { width, height, fps } = movie;
+	const parts = await Promise.all(
+		segments(movie).map(async (part) => {
+			const { shotId, ...pixels } = part;
+			const key = await hash(JSON.stringify([limits.revision, width, height, fps, pixels]));
+			return { ...part, shotId, key };
+		}),
+	);
+	const unique = [...new Map(parts.map((part) => [part.key, part])).values()];
+	const missing = [];
+	for (const part of unique) {
+		if (!(await hasChunk(part.key))) {
+			missing.push(part);
+		}
+	}
+	missing.sort((left, right) => weight(right) - weight(left));
+	return { parts, missing, frames: frameCount(movie), reused: parts.length - missing.length };
+}
+export function weight(part) {
+	// Relative weights are scheduling hints from the 1080p cloud measurements.
+	return part.count * (limits.sceneWeights[part.visual.scene] ?? 1);
+}
+export const theme = { background: "#091E2C", ink: "#FFF5DA", accent: "#71E7B8" };
+function luminance(color) {
+	const rgb = color
+		.slice(1)
+		.match(/../g)
+		.map((pair) => Number.parseInt(pair, 16) / 255)
+		.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+	return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+}
+export function contrast(a, b) {
+	const x = luminance(a) + 0.05,
+		y = luminance(b) + 0.05;
+	return Math.max(x, y) / Math.min(x, y);
+}
+function readable(bg) {
+	return contrast(bg, "#FFFFFF") > contrast(bg, "#000000") ? "#FFFFFF" : "#000000";
+}
+export function blocksRender(issue) {
+	return ["contrast", "bounds"].includes(issue.code);
+}
+export function inspect(movie, repair = false) {
+	const issues = [];
+	const shots = movie.shots.map((original) => {
+		const shot = structuredClone(original);
+		const flag = (code, message, fixed = false) =>
+			issues.push({ shot: shot.id, code, message, fixed });
+		const background = shot.background ?? theme.background;
+		if (!shot.scene) {
+			for (const [key, threshold] of [
+				["ink", 4.5],
+				["accent", 3],
+			]) {
+				if (contrast(background, shot[key] ?? theme[key]) < threshold) {
+					if (repair) {
+						shot[key] = readable(background);
+					}
+					flag("contrast", key + " contrast below " + threshold, repair);
+				}
+			}
+		}
+		const words = [shot.title, shot.body, shot.caption].filter(Boolean).join(" ").trim();
+		if (words && words.split(/\s+/).length > shot.seconds * 4) {
+			flag("pace", "Allow more reading time");
+		}
+		for (const [index, layer] of (shot.layers ?? []).entries()) {
+			for (const [field, size] of [
+				["x", "width"],
+				["toX", "width"],
+				["y", "height"],
+				["toY", "height"],
+			]) {
+				const value = layer[field],
+					edge = layer[size] / 2;
+				if (value !== undefined && (value < edge || value > 1 - edge)) {
+					if (repair) {
+						layer[field] = Math.min(1 - edge, Math.max(value, edge));
+					}
+					flag("bounds", "Layer " + index + " crosses " + field, repair);
+				}
+			}
+			if (!shot.scene && layer.type === "text" && contrast(layer.color, background) < 4.5) {
+				if (repair) {
+					layer.color = readable(background);
+				}
+				flag("contrast", "Layer " + index + " text contrast", repair);
+			}
+		}
+		return shot;
+	});
+	return { issues, movie: { ...movie, shots } };
+}

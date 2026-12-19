@@ -4,6 +4,19 @@ Render a Short in your browser or run a video factory on Cloudflare. [Try the li
 
 ![Six portrait videos built with Sardine](docs/samples.png)
 
+## Connect your agent
+
+Install Node 26, FFmpeg with libx264, and ffprobe. Run these commands **inside this checkout**. The project supplies its own CLI.
+
+```sh
+npm ci
+npx --offline sardine init --local
+```
+
+This renders [The beat between frames](examples/pulse.json), links the [Sardine skill](.agents/skills/sardine/SKILL.md) and registers the local MCP server with Codex or Claude Code when available. Start a fresh agent session. Try “Use Sardine to make a nine-second explanation of the beat. Review the storyboard, then render locally.” Add `--no-register` to test without changing your agent settings.
+
+The [agent guide](agent/README.md) covers the twelve tools, narration, edits, private Cloudflare deployment, estimated spend and test results. A local render requires no account.
+
 ## Render your first Short
 
 Choose a scene in the live lab. Select **Render MP4**, then save the film or its JSON report. Your browser creates the pictures and music. It needs H.264 and AAC support. Try current desktop Chrome. The static page never receives your rendered video.
@@ -28,11 +41,12 @@ Edit [sardine.config.json](sardine.config.json) for public settings. Keep secret
 | `media`      | Frame rate and audio sample rate. Each frame must contain a whole number of samples.                   |
 | `portrait`   | Ordered scene IDs, section duration, output widths, preview width and keyframe interval                |
 | `landscape`  | Movie limits, encoder dimensions, cache revision and title palettes. The first palette is the default. |
+| `agent`      | Composition limits, image sizes, cache revision, dispatch limits and scheduling weights                |
 | `cloudflare` | Worker names, compatibility date, encoder limits, Container sizes, batch size and usage prices         |
 
 The first output width and first configured Container size are the lab defaults. The instance map gives each size its own results directory. Restart dev servers and rebuild the affected targets after changing settings. The offline caption study keeps its own fixed timing.
 
-Sardine uses [Vite Plus](https://viteplus.dev/guide/build) for the browser build, development server, tests, formatting and checks. The Cloudflare CLI builds the two Worker targets with the Cloudflare Vite plugin. Start the browser with `npm run lab:dev` or build the static site with `npm run lab`. Run `npm run test:lab` without Cloudflare credentials or Docker.
+Sardine uses [Vite Plus](https://viteplus.dev/guide/build) for the browser build, development server, tests, formatting and checks. The Cloudflare CLI builds the Worker targets with the Cloudflare Vite plugin. Start the browser with `npm run lab:dev` or build the static site with `npm run lab`. Run `npm run test:lab` without Cloudflare credentials or Docker.
 
 [Add or remove a scene](lab/README.md#add-or-remove-a-scene) by editing one scene module and its registration. An agent can start with the same two files.
 
@@ -111,6 +125,7 @@ Install FFmpeg with libx264 and ffprobe for media verification. Set the local to
 
 ```sh
 npm ci --prefix lab
+npm ci --prefix agent
 npm run check
 npm test -- --run
 npm run build
@@ -121,7 +136,7 @@ npm run bench -- --unique
 
 The last command encodes 140 distinct motion clips. The benchmark writes MP4s under `out/` and adds assets to the configured store. Use local mode for experiments. Each run uses new labels.
 
-## Run on your Cloudflare account
+## Run the clip importer on Cloudflare
 
 Use a Workers Paid account with Containers and R2 enabled. Choose unused Worker names in [sardine.config.json](sardine.config.json). Review the [bindings](cloudflare.config.ts). The project declares a private R2 binding, four named Durable Objects that can start Containers, and a Worker secret named `TOKEN`.
 
@@ -132,7 +147,7 @@ npx cf deploy --dry-run
 
 For a live deployment, prepare a separate, ignored `.env.production` with a fresh `TOKEN`. Check the selected account and any existing resources. Run `npx cf deploy --secrets-file .env.production` when you are ready to create billable resources. Set `SARDINE_URL` to the HTTPS origin and export the production `TOKEN` for the CLI. Keep deployment secrets out of the repository.
 
-This version is synchronous. Keep the connection open. After a disconnect or a temporary 502/503, retry the same recipe. Completed assets remain in R2. There is no background job manager, tenant isolation, quota system or automatic deletion. Every holder of the token can start paid work and access known IDs. Use trusted inputs only. Deleting shared media can break old movies.
+The clip importer is synchronous. Keep the connection open. After a disconnect or a temporary 502/503, retry the same recipe. Completed assets remain in R2. There is no background job manager, tenant isolation, quota system or automatic deletion. Every holder of the token can start paid work and access known IDs. Use trusted inputs only. Deleting shared media can break old movies.
 
 ## Extend it
 

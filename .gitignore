@@ -14,3 +14,5 @@ sardine.mp4
 __pycache__/
 .venv/
 .ruff_cache/
+
+.sardine/

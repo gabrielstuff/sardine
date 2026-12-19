@@ -47,6 +47,43 @@
 			"cpu": 0.00002,
 			"memory": 0.0000025,
 			"disk": 7e-8
+		},
+		"agentWorker": "sardine-agents"
+	},
+	"agent": {
+		"revision": "studio-3",
+		"maxShots": 48,
+		"maxSeconds": 180,
+		"maxPixels": 2073600,
+		"defaultWidth": 720,
+		"defaultHeight": 1280,
+		"chunkSeconds": 3,
+		"maxChunks": 96,
+		"maxParallel": 3,
+		"instance": "standard-4",
+		"maxOutputBytes": 40000000,
+		"maxUsd": 0.1,
+		"timeoutSeconds": 90,
+		"jobTtlMinutes": 15,
+		"previewWidth": 432,
+		"reviewWidth": 240,
+		"reviewSamples": 3,
+		"localMaxParallel": 2,
+		"instanceResources": {
+			"standard-2": {
+				"vCpu": 1,
+				"memoryGiB": 6,
+				"diskGB": 12
+			},
+			"standard-4": {
+				"vCpu": 4,
+				"memoryGiB": 12,
+				"diskGB": 20
+			}
+		},
+		"sceneWeights": {
+			"metro": 3.1,
+			"reef": 1.55
 		}
 	}
 }

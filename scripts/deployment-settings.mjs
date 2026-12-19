@@ -13,6 +13,7 @@ function deploymentField(key) {
 	return value;
 }
 export const deployment = {
+	agentWorker: deploymentField("agentWorker"),
 	movieWorker: deploymentField("movieWorker"),
 	labWorker: deploymentField("labWorker"),
 	compatibilityDate: deploymentField("compatibilityDate"),

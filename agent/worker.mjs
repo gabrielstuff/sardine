@@ -1,0 +1,265 @@
+import { DurableObject, exports } from "cloudflare:workers";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { createServer } from "./tools.mjs";
+import { limits, sampleRate } from "./domain/composition.mjs";
+import { dispatchBudget } from "./domain/cost.mjs";
+import { readVoice } from "./domain/voice.mjs";
+import { publicStatus, runJob, saveVoice, voicePath } from "./jobs.mjs";
+
+function mediaStore(bucket) {
+	async function object(key) {
+		const item = await bucket.get(key);
+		if (!item) {
+			throw new Error("Unknown Sardine ID");
+		}
+		return item;
+	}
+	return {
+		has: async (key) => Boolean(await bucket.head(key)),
+		put: async (key, data) => {
+			await bucket.put(key, data);
+		},
+		read: async (key) => new Uint8Array(await (await object(key)).arrayBuffer()),
+		json: async (key) => (await object(key)).json(),
+		object,
+	};
+}
+async function requestEncoder(name, path, input, seconds) {
+	const result = await exports.Encoder.getByName(name).fetch("https://encoder/" + path, {
+		method: "POST",
+		body: JSON.stringify(input),
+		headers: { "x-seconds": String(seconds) },
+	});
+	if (!result.ok) {
+		throw new Error((await result.text()).slice(0, 350));
+	}
+	return result;
+}
+function cloudBackend(env) {
+	const store = mediaStore(env.MEDIA);
+	return {
+		cloud: true,
+		store,
+		location: (path) => "/" + path,
+		async image(input, maxUsd) {
+			const budget = dispatchBudget({ missing: 0, projectedComputeUsd: 0 }, maxUsd);
+			return (await requestEncoder("preview", "image", input, budget.seconds)).json();
+		},
+		async chunk(input, lane, job) {
+			return (
+				await requestEncoder("lane-" + lane, "chunk", input, job.budget.seconds)
+			).arrayBuffer();
+		},
+		async assemble(movie, keys, job) {
+			return (
+				await requestEncoder("assembly", "assemble", { movie, keys }, job.budget.seconds)
+			).arrayBuffer();
+		},
+		submit: (job) => exports.RenderJob.getByName(job.jobId).submit(job),
+		status: (id) => exports.RenderJob.getByName(id).status(),
+	};
+}
+
+export class RenderJob extends DurableObject {
+	async submit(job) {
+		if (await this.ctx.storage.get("job")) {
+			throw new Error("Duplicate job");
+		}
+		await this.ctx.storage.transaction(async (storage) => {
+			await storage.put("job", job);
+			if (job.state === "queued") {
+				await storage.setAlarm(Date.now() + 1);
+			}
+		});
+		return job;
+	}
+	async status() {
+		const job = await this.ctx.storage.get("job");
+		if (!job) {
+			throw new Error("Unknown job");
+		}
+		return publicStatus(job);
+	}
+	async alarm() {
+		const job = await this.status();
+		const save = (value) => this.ctx.storage.put("job", value);
+		if (["rendering", "assembling"].includes(job.state)) {
+			await save({
+				...job,
+				state: "failed",
+				error: "Interrupted. Submit again to use completed chunks.",
+			});
+			return;
+		}
+		await runJob(cloudBackend(this.env), job, save);
+	}
+}
+
+// Supply a length-prefixed PCM track, followed by ordered Annex B streams.
+// Only the Worker can access R2. Never provide credentials to a Container.
+async function assemblyStream(store, { movie, keys }) {
+	const voice = movie.voice ? readVoice(await store.read(voicePath(movie.voice))) : null;
+	const header = new TextEncoder().encode(
+		JSON.stringify({ movie, voiceLength: voice?.length ?? 0 }) + "\n",
+	);
+	const { readable, writable } = new TransformStream();
+	const writer = writable.getWriter();
+	async function supply() {
+		try {
+			await writer.write(header);
+			if (voice) {
+				await writer.write(voice);
+			}
+			let total = 0;
+			for (const key of keys) {
+				const item = await store.object(key);
+				total += item.size;
+				if (total > limits.maxOutputBytes) {
+					await item.body.cancel();
+					throw new Error("Combined video too large");
+				}
+				for await (const bytes of item.body) {
+					await writer.write(bytes);
+				}
+			}
+			await writer.close();
+		} catch (error) {
+			await writer.abort(error);
+		}
+	}
+	void supply();
+	return readable;
+}
+
+export class Encoder extends DurableObject {
+	busy = false;
+	async fetch(req) {
+		const path = new URL(req.url).pathname;
+		if (this.busy) {
+			return new Response("Lane busy. Retry after the other job completes.", { status: 409 });
+		}
+		this.busy = true;
+		const box = this.ctx.container;
+		const seconds = Math.min(Number(req.headers.get("x-seconds")), limits.timeoutSeconds);
+		const abort = new AbortController();
+		const signal = abort.signal;
+		const deadline = setTimeout(() => abort.abort(), seconds * 1000);
+		try {
+			const input = await req.json();
+			if (!box.running) {
+				box.start({
+					image: box.images.base,
+					instance: limits.instance,
+					enableInternet: false,
+					labels: { stage: path.slice(1), sample: crypto.randomUUID() },
+				});
+			}
+			await box.setInactivityTimeout(seconds * 1000);
+			const port = box.getTcpPort(8080);
+			for (let attempt = 0; ; attempt++) {
+				signal.throwIfAborted();
+				try {
+					const ready = await port.fetch("http://encoder/ready", { signal });
+					await ready.body?.cancel();
+					if (ready.ok) {
+						break;
+					}
+				} catch {
+					signal.throwIfAborted();
+				}
+				await scheduler.wait(Math.min(1000, 100 * (attempt + 1)), { signal });
+			}
+			const body =
+				path === "/assemble"
+					? await assemblyStream(mediaStore(this.env.MEDIA), input)
+					: JSON.stringify(input);
+			const response = await port.fetch("http://encoder" + path, { method: "POST", body, signal });
+			if (!response.ok) {
+				throw new Error("Encoder rejected input " + (await response.text()).slice(0, 300));
+			}
+			const bytes = await response.arrayBuffer();
+			return new Response(bytes);
+		} catch (error) {
+			return new Response(signal.aborted ? "Container deadline exceeded" : error.message, {
+				status: 502,
+			});
+		} finally {
+			clearTimeout(deadline);
+			try {
+				if (box.running) {
+					await box.destroy();
+				}
+			} finally {
+				this.busy = false;
+			}
+		}
+	}
+}
+
+async function authorized(request, env) {
+	const auth = request.headers.get("authorization") ?? "";
+	const encoder = new TextEncoder();
+	const [actual, expected] = await Promise.all(
+		[auth, "Bearer " + env.TOKEN].map((text) =>
+			crypto.subtle.digest("SHA-256", encoder.encode(text)),
+		),
+	);
+	return env.TOKEN && crypto.subtle.timingSafeEqual(actual, expected);
+}
+export default {
+	async fetch(req, env) {
+		if (!(await authorized(req, env))) {
+			return new Response(null, { status: 401, headers: { "www-authenticate": "Bearer" } });
+		}
+		const { origin, pathname } = new URL(req.url);
+		if (req.headers.has("origin") && req.headers.get("origin") !== origin) {
+			return new Response(null, { status: 403 });
+		}
+		if (req.method === "GET" && /^\/outputs\/[0-9a-f]{64}\.mp4$/.test(pathname)) {
+			const item = await env.MEDIA.get(pathname.slice(1));
+			if (!item) {
+				return new Response(null, { status: 404 });
+			}
+			return new Response(item.body, {
+				headers: {
+					"content-type": "video/mp4",
+					"cache-control": "private, no-store",
+					"content-length": String(item.size),
+				},
+			});
+		}
+		const size = Number(req.headers.get("content-length"));
+		if (pathname === "/voice" && req.method === "PUT") {
+			if (!size || size > limits.maxSeconds * sampleRate * 2 + 65_536) {
+				return new Response(null, { status: 413 });
+			}
+			try {
+				return Response.json(
+					await saveVoice(mediaStore(env.MEDIA), new Uint8Array(await req.arrayBuffer())),
+				);
+			} catch {
+				return new Response("Invalid WAV", { status: 400 });
+			}
+		}
+		if (pathname !== "/mcp") {
+			return new Response(null, { status: 404 });
+		}
+		if (req.method !== "POST") {
+			return new Response(null, { status: 405, headers: { allow: "POST" } });
+		}
+		if (!size || size > 500_000) {
+			return new Response(null, { status: 413 });
+		}
+		const transport = new WebStandardStreamableHTTPServerTransport({
+			sessionIdGenerator: undefined,
+			enableJsonResponse: true,
+		});
+		const server = createServer(cloudBackend(env));
+		try {
+			await server.connect(transport);
+			return await transport.handleRequest(req);
+		} finally {
+			await server.close();
+		}
+	},
+};

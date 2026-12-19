@@ -1,5 +1,7 @@
 *
 !sardine.config.json
+!package.json
+!package-lock.json
 !renderer/
 renderer/*
 !renderer/*.py
@@ -12,3 +14,11 @@ lab/*
 !lab/domain/*.mjs
 !lab/scenes/
 !lab/scenes/*.mjs
+
+!agent/
+agent/*
+!agent/domain/
+!agent/domain/*.mjs
+!agent/engine/
+!agent/engine/*.mjs
+!agent/Dockerfile
