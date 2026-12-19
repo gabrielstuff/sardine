@@ -1,6 +1,6 @@
 # Sardine
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/gabrielstuff/sardine/tree/codex/sardine-deploy-button)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/gabrielstuff/sardine/tree/main)
 
 Deploy your own Studio on the Cloudflare Free plan. Videos render in the browser. [See the setup steps](#host-studio-on-cloudflare).
 
