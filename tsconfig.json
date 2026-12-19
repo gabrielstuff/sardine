@@ -14,5 +14,11 @@
 		"resolveJsonModule": true,
 		"allowJs": true
 	},
-	"include": ["src", "test", "cloudflare.config.ts", ".cloudflare/types"]
+	"include": [
+		"src",
+		"test",
+		"cloudflare.config.ts",
+		"renderer/cloudflare.config.ts",
+		"renderer/.cloudflare/types"
+	]
 }

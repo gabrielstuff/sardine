@@ -2,22 +2,27 @@ import { readFileSync } from "node:fs";
 import workersLint from "@cloudflare/oxlint-config/vite-plus";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig } from "vite-plus";
-import type { UserConfig } from "vite-plus";
+import { packageStudio } from "./scripts/package-studio.mjs";
+import { siteDirectory } from "./scripts/studio-site.mjs";
 
-const browserLab = {
-	root: "lab/browser",
+export default defineConfig(({ mode }) => ({
 	envDir: false,
 	publicDir: false,
 	base: "./",
 	build: {
 		target: "es2023",
-		outDir: "../../out/sardine-lab",
+		outDir: siteDirectory,
 		emptyOutDir: true,
 		rolldownOptions: { output: { entryFileNames: "app.js", codeSplitting: false } },
 	},
 	plugins: [
+		// Studio serves static files. Only the server projects need Worker types.
+		mode !== "lab" && cloudflare({ types: { generate: false } }),
 		{
-			name: "mediabunny-license",
+			name: "package-studio",
+			writeBundle({ dir }) {
+				packageStudio(dir);
+			},
 			generateBundle() {
 				this.emitFile({
 					type: "asset",
@@ -27,10 +32,6 @@ const browserLab = {
 			},
 		},
 	],
-} satisfies UserConfig;
-
-export default defineConfig(({ mode }) => ({
-	...(mode === "lab" ? browserLab : { plugins: [cloudflare()] }),
 	fmt: { useTabs: true },
 	lint: {
 		extends: [workersLint],

@@ -11,7 +11,7 @@ npm ci
 npm run lab:dev
 ```
 
-Open the printed local URL. Try a short sentence, a collage and a video you can read. Stop the development server and run `npm run studio:verify`. This builds the site without Docker or Cloudflare credentials. It checks the ZIP against the published assets, tests both the lab and Studio, then plays an export at each configured size. The command uses Chrome through Playwright. Set `CHROME_CHANNEL` for another compatible installation.
+Open the printed local URL. Try a short sentence, a collage and a video you can read. Stop the development server and run `npm run studio:verify`. This builds the site without Docker or Cloudflare credentials. It checks that the default Cloudflare build contains only the static Studio files, compares those files with the ZIP build, tests both the lab and Studio, then plays an export at each configured size. The command uses Chrome through Playwright. Set `CHROME_CHANNEL` for another compatible installation.
 
 ## Where to make changes
 
@@ -37,6 +37,7 @@ npm ci --prefix agent
 npm ci --prefix lab
 npm run check
 npm test -- --run
+npm run importer:build
 npm run agent:smoke
 npm run agent:build
 ```

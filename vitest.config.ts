@@ -12,7 +12,10 @@ export default defineConfig(({ mode }) =>
 			}
 		: {
 				plugins: [
-					cloudflareTest({ config: true, miniflare: { bindings: { TOKEN: randomUUID() } } }),
+					cloudflareTest({
+						config: "./renderer/cloudflare.config.ts",
+						miniflare: { bindings: { TOKEN: randomUUID() } },
+					}),
 				],
 				test: { include: ["test/**/*.test.ts"] },
 			},

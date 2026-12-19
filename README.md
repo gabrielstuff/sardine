@@ -1,5 +1,9 @@
 # Sardine
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/gabrielstuff/sardine/tree/codex/sardine-deploy-button)
+
+Deploy your own Studio on the Cloudflare Free plan. Videos render in the browser. [See the setup steps](#host-studio-on-cloudflare).
+
 [Make your first video](https://sardine-lab.echo-null.workers.dev/) · [Download Studio for Cloudflare](https://sardine-lab.echo-null.workers.dev/sardine-studio.zip) · [Contribute](CONTRIBUTING.md)
 
 Sardine is an MIT-licensed toolkit for making short videos. Open Studio in desktop Chrome, press **Create example MP4** and play the result. Your device draws the frames and encodes the file. The hosted Studio needs no account.
@@ -7,7 +11,7 @@ Sardine is an MIT-licensed toolkit for making short videos. Open Studio in deskt
 | Goal                    | Start here                                                                  | Requirements                                                   |
 | ----------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Make a film             | [Studio](https://sardine-lab.echo-null.workers.dev/)                        | Browser with H.264 encoding. AAC is optional for silent films. |
-| Host your own Studio    | [Upload the ZIP](#host-studio-on-cloudflare)                                | Free Cloudflare account                                        |
+| Host your own Studio    | [Deploy Studio](#host-studio-on-cloudflare)                                 | Free Cloudflare account                                        |
 | Automate local renders  | [Agent setup](#connect-your-agent)                                          | Node.js and FFmpeg                                             |
 | Run private server jobs | [Private Cloudflare setup](agent/README.md#use-your-own-cloudflare-account) | Workers Paid, R2 and Docker for deployment                     |
 
@@ -31,7 +35,15 @@ Reference analysis samples six frames per second for up to 30 seconds. Shots nee
 
 ## Host Studio on Cloudflare
 
-### With a browser
+### With the Deploy to Cloudflare button
+
+1. Select **Deploy to Cloudflare** at the top of this README. Sign in to Cloudflare and connect GitHub or GitLab if prompted.
+2. Choose a new repository and an unused Worker name. Keep the default commands `npx cf build` and `npx cf deploy --prebuilt`. Select **Deploy**.
+3. Open your new `workers.dev` address in desktop Chrome. Select **Create example MP4** and play the result.
+
+The [Cloudflare setup](https://developers.cloudflare.com/workers/platform/deploy-buttons/) creates a copy of the source and connects it to Workers Builds. Push to your copy's production branch to update your site. The button publishes only Studio. It needs no Docker, R2 bucket, API key or paid Container. For the private render service, follow the [agent guide](agent/README.md#use-your-own-cloudflare-account).
+
+### With a ZIP and no Git account
 
 1. Download the [Studio ZIP](https://sardine-lab.echo-null.workers.dev/sardine-studio.zip). Keep it zipped. The source archive from GitHub contains different files.
 2. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) in your own account. Select **Create application**, then **Get started** for Pages and **Drag and drop your files**.
@@ -57,7 +69,7 @@ npx --offline cf auth whoami --profile studio
 npm run studio:deploy -- --profile studio --name my-film-studio --publish
 ```
 
-Use the printed HTTPS address to try an export. The command stages only public assets in an isolated folder. It refuses to overwrite a Worker by name. To replace a Studio installation you control, repeat the publish command with `--update-url https://my-film-studio.YOUR-SUBDOMAIN.workers.dev`. An update replaces the active deployment. [Workers static asset requests are free](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). The [optional server renderer](https://developers.cloudflare.com/containers/platform/pricing/) needs Workers Paid. Root `npm run deploy` targets the separate clip importer.
+Use the printed HTTPS address to try an export. The command stages only public assets in an isolated folder. It refuses to overwrite a Worker by name. To replace a Studio installation you control, repeat the publish command with `--update-url https://my-film-studio.YOUR-SUBDOMAIN.workers.dev`. An update replaces the active deployment. [Workers static asset requests are free](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). The [optional server renderer](https://developers.cloudflare.com/containers/platform/pricing/) needs Workers Paid. The default `dev`, `build` and `deploy` commands now target Studio. The [clip importer](#run-the-clip-importer-on-cloudflare) has its own commands.
 
 ## Connect your agent
 
@@ -140,7 +152,7 @@ Use Node 24.11+ or 26, npm, and a running Docker engine. From the project root, 
 ```sh
 npm ci
 node -e 'require("node:fs").writeFileSync(".dev.vars", "TOKEN="+crypto.randomUUID()+crypto.randomUUID()+"\n", {flag:"wx",mode:0o600})'
-npm run dev -- --port 5173
+npm run importer:dev -- --port 5173
 ```
 
 Wait until the local Container build finishes. Open another terminal in the same folder and run these commands.
@@ -201,7 +213,7 @@ npm ci --prefix lab
 npm ci --prefix agent
 npm run check
 npm test -- --run
-npm run build
+npm run importer:build
 npm run verify
 npm run bench
 npm run bench -- --unique
@@ -211,14 +223,14 @@ The last command encodes 140 distinct motion clips. The benchmark writes MP4s un
 
 ## Run the clip importer on Cloudflare
 
-Use a Workers Paid account with Containers and R2 enabled. Choose unused Worker names in [sardine.config.json](sardine.config.json). Review the [bindings](cloudflare.config.ts). The project declares a private R2 binding, four named Durable Objects that can start Containers, and a Worker secret named `TOKEN`.
+Use a Workers Paid account with Containers and R2 enabled. Choose unused Worker names in [sardine.config.json](sardine.config.json). Review the [bindings](renderer/cloudflare.config.ts). The project declares a private R2 binding, four named Durable Objects that can start Containers, and a Worker secret named `TOKEN`.
 
 ```sh
 npx cf auth login
-npx cf deploy --dry-run
+npm run importer:deploy -- --dry-run
 ```
 
-For a live deployment, prepare a separate, ignored `.env.production` with a fresh `TOKEN`. Check the selected account and any existing resources. Run `npx cf deploy --secrets-file .env.production` when you are ready to create billable resources. Set `SARDINE_URL` to the HTTPS origin and export the production `TOKEN` for the CLI. Keep deployment secrets out of the repository.
+For a live deployment, prepare a separate, ignored `.env.production` at the repository root with a fresh `TOKEN`. Check the selected account and any existing resources. Run `npm run importer:deploy -- --secrets-file ../.env.production` when you are ready to create billable resources. Set `SARDINE_URL` to the HTTPS origin and export the production `TOKEN` for the CLI. Keep deployment secrets out of the repository.
 
 The clip importer is synchronous. Keep the connection open. After a disconnect or a temporary 502/503, retry the same recipe. Completed assets remain in R2. There is no background job manager, tenant isolation, quota system or automatic deletion. Every holder of the token can start paid work and access known IDs. Use trusted inputs only. Deleting shared media can break old movies.
 

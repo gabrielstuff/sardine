@@ -1,8 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { stageStudio, workerInventory } from "./studio-site.mjs";
+import { workerInventory } from "./studio-site.mjs";
 import { deployment } from "./deployment-settings.mjs";
 
 const { agentWorker, labWorker, publicLabWorker } = deployment;
@@ -79,41 +78,35 @@ function release(args) {
 			throw new Error("Missing TOKEN binding for " + name);
 		}
 	}
-	const temp = mkdtempSync(join(tmpdir(), "sardine-release-"));
-	try {
-		const site = join(temp, publicLabWorker);
-		mkdirSync(site);
-		execFileSync("npm", ["run", "lab"], { stdio: "inherit" });
-		stageStudio(site);
-		const builds = new Map([
-			[agentWorker, "agent"],
-			[labWorker, "lab"],
-			[publicLabWorker, site],
-		]);
-		for (const [name, dir] of builds) {
-			cloudflare(dir, dir === site ? ["deploy", ".", "--dry-run"] : ["deploy", "--dry-run"]);
-			const config = join(dir, ".cloudflare/output/v1/workers/default/worker.config.json");
-			if (JSON.parse(readFileSync(config, "utf8")).name !== name) {
-				throw new Error("Unexpected build target for " + name);
-			}
+	execFileSync("npm", ["run", "studio:check-build"], { stdio: "inherit" });
+	const builds = new Map([
+		[agentWorker, "agent"],
+		[labWorker, "lab"],
+		[publicLabWorker, "."],
+	]);
+	for (const [name, dir] of builds) {
+		if (dir !== ".") {
+			cloudflare(dir, ["deploy", "--dry-run"]);
 		}
-		checkSource(commit);
-		if (args.includes("--dry-run")) {
-			return;
+		const config = join(dir, ".cloudflare/output/v1/workers/default/worker.config.json");
+		if (JSON.parse(readFileSync(config, "utf8")).name !== name) {
+			throw new Error("Unexpected build target for " + name);
 		}
-		pushAndDeploy({
-			branch,
-			commit,
-			runGit: git,
-			deploy() {
-				for (const dir of builds.values()) {
-					cloudflare(dir, ["deploy", "--prebuilt", "--tag", commit]);
-				}
-			},
-		});
-	} finally {
-		rmSync(temp, { recursive: true, force: true });
 	}
+	checkSource(commit);
+	if (args.includes("--dry-run")) {
+		return;
+	}
+	pushAndDeploy({
+		branch,
+		commit,
+		runGit: git,
+		deploy() {
+			for (const dir of builds.values()) {
+				cloudflare(dir, ["deploy", "--prebuilt", "--tag", commit]);
+			}
+		},
+	});
 }
 
 if (import.meta.main) {
