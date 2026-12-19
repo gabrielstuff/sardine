@@ -50,6 +50,21 @@ Sardine uses [Vite Plus](https://viteplus.dev/guide/build) for the browser build
 
 [Add or remove a scene](lab/README.md#add-or-remove-a-scene) by editing one scene module and its registration. An agent can start with the same two files.
 
+## Push and deploy an existing installation
+
+Use a named Cloudflare CLI profile. Set the profile and the expected workers.dev subdomain once in the local Git configuration. Linked worktrees share these settings. Keep account identifiers and secrets out of the source tree.
+
+```sh
+git config --local sardine.cloudflareProfile YOUR_PROFILE
+git config --local sardine.workersSubdomain YOUR_SUBDOMAIN
+npm run release -- --dry-run
+npm run release
+```
+
+Install the root, lab and agent dependencies first. Start Docker. Run the checks below and commit your changes on a branch. The release command checks the three existing Workers against the expected subdomain, checks for the two private TOKEN bindings and prepares the builds. The dry run stops here.
+
+The full command pushes the current branch to the same branch on `origin`, verifies its commit and deploys the prepared builds. It updates the agent, private measurement service and public browser lab. It leaves the separate clip importer alone. A regular `git push` has no deployment side effects. If a deployment fails after the push, fix the problem and rerun the command. Each service deploys independently.
+
 ## Reuse encoded shots
 
 Import a clip once, put it in different timelines, and download each version as a seekable MP4. Changing a title runs one encoder. Changing the order runs none.

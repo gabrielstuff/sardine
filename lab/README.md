@@ -72,7 +72,7 @@ npm run lab:report
 
 [usage.mjs](usage.mjs) groups Cloudflare usage by sample, film, tier and placement. It rejects incomplete usage and duplicate placements. Repeat the query after a delay if counters are still arriving. This does not start another render. Check `cloudflare.prices` before using the calculator for a new billing period. The rates are USD per vCPU-second, GiB-second of memory and GB-second of disk. It reports gross Container compute before monthly allowances.
 
-[report.mjs](report.mjs) also needs `out/native` and `out/hosted`. To produce the hosted dataset, run `npm run lab:browser -- https://sardine-lab.echo-null.workers.dev` against the same deployed revision. The script writes `out/results.csv` and `out/results.json`. It verifies sample IDs and price arithmetic, compares file hashes, then decodes and compares mismatching pairs.
+[report.mjs](report.mjs) also needs `out/native` and `out/hosted`. To produce the hosted dataset, set `SARDINE_LAB_URL` to your public lab origin and run `npm run lab:browser -- "$SARDINE_LAB_URL"` against the same deployed revision. The script writes `out/results.csv` and `out/results.json`. It verifies sample IDs and price arithmetic, compares file hashes, then decodes and compares mismatching pairs.
 
 ## Licenses
 

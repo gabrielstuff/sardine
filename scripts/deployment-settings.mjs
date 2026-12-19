@@ -16,5 +16,6 @@ export const deployment = {
 	agentWorker: deploymentField("agentWorker"),
 	movieWorker: deploymentField("movieWorker"),
 	labWorker: deploymentField("labWorker"),
+	publicLabWorker: deploymentField("publicLabWorker"),
 	compatibilityDate: deploymentField("compatibilityDate"),
 };
