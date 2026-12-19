@@ -1,0 +1,57 @@
+{
+	"title": "Inside a rotary engine",
+	"width": 720,
+	"height": 1280,
+	"fps": 30,
+	"music": 0.65,
+	"shots": [
+		{
+			"id": "wankel",
+			"seconds": 9,
+			"rotary": {
+				"style": "studio",
+				"language": "en",
+				"startDegrees": 0,
+				"rotors": 2,
+				"speed": [
+					{
+						"at": 0,
+						"rpm": 1200,
+						"slowdown": 40
+					},
+					{
+						"at": 6,
+						"rpm": 1200,
+						"slowdown": 1
+					},
+					{
+						"at": 6.25,
+						"rpm": 1200,
+						"slowdown": 1
+					},
+					{
+						"at": 8.5,
+						"rpm": 9000,
+						"slowdown": 1,
+						"ramp": true
+					}
+				],
+				"cues": [
+					{
+						"at": 0,
+						"view": "cycle",
+						"heading": ["Follow chamber 1"],
+						"detail": ["One rotor turn", "takes three shaft turns."]
+					},
+					{
+						"at": 6,
+						"view": "rate",
+						"heading": ["Two rotors", "at full speed"],
+						"detail": ["Shaft RPM × 2 ÷ 60"],
+						"tilt": 0.8
+					}
+				]
+			}
+		}
+	]
+}

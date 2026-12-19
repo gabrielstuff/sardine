@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { rotary, validateRotary } from "./rotary.mjs";
 import settings from "../../sardine.config.json" with { type: "json" };
 import { sceneIds } from "../../lab/domain/render-settings.mjs";
 
@@ -258,6 +259,7 @@ export const shotSchema = z.strictObject({
 	tiers: tiers.optional(),
 	tooth: tooth.optional(),
 	guide: guide.optional(),
+	rotary: rotary.optional(),
 	ranking: ranking.optional(),
 	graphic: z.enum(["orbit", "bars", "wave", "none"]).optional(),
 	values: z.array(z.number().positive().max(1e6)).min(1).max(12).optional(),
@@ -335,9 +337,14 @@ export function compose(input) {
 		if (frames < 1) {
 			throw new Error("Shot shorter than one frame: " + shot.id);
 		}
-		const layouts = [shot.percentages, shot.ranking, shot.tiers, shot.tooth, shot.guide].filter(
-			Boolean,
-		);
+		const layouts = [
+			shot.percentages,
+			shot.ranking,
+			shot.tiers,
+			shot.tooth,
+			shot.guide,
+			shot.rotary,
+		].filter(Boolean);
 		const [portrait] = layouts;
 		if (
 			(shot.scene || portrait) &&
@@ -360,7 +367,9 @@ export function compose(input) {
 		) {
 			throw new Error("Use one portrait layout in its own 9:16 shot without a caption");
 		}
-		if (shot.guide) {
+		if (shot.rotary) {
+			validateRotary(shot.rotary, shot.seconds);
+		} else if (shot.guide) {
 			validateGuide(shot.guide, shot.seconds);
 		} else if (shot.tooth) {
 			const cues = shot.tooth.cues ?? [];

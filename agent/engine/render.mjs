@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { limits, frameCount, sampleRate, timeline } from "../domain/composition.mjs";
 import { drawFrame } from "./picture.mjs";
+import { rotaryAudio } from "./rotary/sound.mjs";
 import { midiFrequency } from "../../lab/domain/music.mjs";
 
 async function encode(argumentsList, source) {
@@ -86,7 +87,7 @@ export async function encodeChunk({ width, height, fps, part }) {
 				"-threads",
 				"2",
 				"-crf",
-				"18",
+				String(part.visual.rotary ? limits.crf.rotary : limits.crf.default),
 				"-pix_fmt",
 				"yuv420p",
 				"-bf",
@@ -110,6 +111,10 @@ export function audioTrack(movie, voice) {
 	for (const { shot, start, frames } of timeline(movie)) {
 		const offset = start * (sampleRate / movie.fps);
 		const length = frames * (sampleRate / movie.fps);
+		if (shot.rotary) {
+			rotaryAudio(samples.subarray(offset, offset + length), sampleRate, shot.rotary, movie.music);
+			continue;
+		}
 		const frequency = midiFrequency(shot.note ?? 50);
 		for (let i = 0; i < length; i++) {
 			const time = i / sampleRate;

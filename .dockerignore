@@ -23,4 +23,6 @@ agent/*
 !agent/engine/*.mjs
 !agent/engine/tooth/
 !agent/engine/tooth/*.mjs
+!agent/engine/rotary/
+!agent/engine/rotary/*.mjs
 !agent/Dockerfile

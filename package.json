@@ -37,6 +37,7 @@
 	"dependencies": {
 		"@fontsource/dm-serif-display": "5.3.1",
 		"@fontsource/plus-jakarta-sans": "5.3.1",
+		"@fontsource/press-start-2p": "5.3.1",
 		"@modelcontextprotocol/sdk": "1.32.3",
 		"@napi-rs/canvas": "1.2.1",
 		"dejavu-fonts-ttf": "2.37.3",

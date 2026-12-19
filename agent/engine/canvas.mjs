@@ -28,4 +28,8 @@ for (const style of ["normal", "italic"]) {
 		throw new Error("Missing serif font " + style);
 	}
 }
+const pixelFile = "@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2";
+if (!GlobalFonts.registerFromPath(fileURLToPath(import.meta.resolve(pixelFile)), "Pixel")) {
+	throw new Error("Missing pixel font");
+}
 export { createCanvas, Path2D };

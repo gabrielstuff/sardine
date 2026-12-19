@@ -73,6 +73,20 @@ Set one `roundStarts` time per pair. Allow 1.5 seconds before the first landing,
 
 The [percentage grid](../examples/grid.json) shows one figure per percentage point. Give two to six positive whole percentages that add up to 100. Use categories that do not overlap. Keep grouped values together when individual shares are unknown. Set the first time to zero, or set a `question` and leave at least one second before the first reveal. The opening question shows the largest share. The figures keep their positions. The labels start in text order and sort by share after the last reveal. Use a single heading line. Allow one second per entry and per optional end card.
 
+## Animate a rotary engine
+
+```sh
+npx --offline sardine render examples/rotary.json --local --output engine.mp4
+```
+
+The [Wankel example](../examples/rotary.json) tracks one chamber for a full turn before the engine accelerates. Use one `rotary` shot in 9:16 for continuous motion. Select `pixel` or `studio` for the drawing style and `en` or `fr` for the instrument labels. Supply your own headings and detail lines.
+
+- Give both `speed` and `cues` increasing `at` times in seconds. Start at zero and end before the shot ends.
+- Set `startDegrees` to the initial rotor angle. At zero, chamber 1 starts intake. Each `speed` key sets the shaft `rpm` and a slow motion divisor called `slowdown`. Set it to 1 for real time. A key with `ramp: true` varies rpm linearly from the preceding key. Keep the divisor constant over a ramp.
+- For each cue, supply a `view`, one or two `heading` lines and up to two optional `detail` lines. Use `overview` for the cutaway, `cycle` to follow chamber 1, `chambers` for the phases, `gears` for the rotation ratio and `rate` for the firing rate. Use `pair` with `rotors: 2` to show both rotors side by side. Single cutaways show one rotor even when the counter includes both.
+- The [shaft turns three times per rotor turn](https://www.educational-animation.org/en/thermodynamics-of-a-wankel-engine/). The display uses the nominal firing rate for the whole engine, `rpm × rotors ÷ 60`. At 1,200 rpm and a divisor of 40, chamber 1 takes six seconds to complete a cycle.
+- The ports, gas flow, ignition and motion blur are schematic. Sardine synthesizes sound from the animation clock. In `cycle` view the pulse follows only chamber 1. Set `music` to zero for silence or supply a voice track to narrate the animation.
+
 ## Make a portrait guide
 
 ```sh
