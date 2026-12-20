@@ -1,5 +1,10 @@
 {
-	"extends": "../tsconfig.json",
-	"include": ["../cloudflare.config.ts", "../.cloudflare/types", "./*.ts"],
+	"extends": "../tsconfig.importer.json",
+	"include": [
+		"../cloudflare.config.ts",
+		"../scripts/library-access.test.ts",
+		"../.cloudflare/types",
+		"./*.ts"
+	],
 	"exclude": ["./nuxt.config.ts"]
 }

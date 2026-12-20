@@ -3,7 +3,7 @@ import { onMounted, onUnmounted, reactive, ref, shallowRef, watch } from "vue";
 import { isInput } from "../utils/file-input";
 import type { LibraryItem, Photo, Progress, Project, ShareLink, Snapshot } from "../types";
 import { useStudioLocation } from "../composables/useStudioLocation";
-import { errorMessage } from "../utils/errors";
+import { errorMessage } from "@lab/domain/errors.ts";
 import {
 	connectSignedLibrary,
 	signOut,
@@ -12,8 +12,8 @@ import {
 	signInRequired,
 } from "../utils/library";
 import type { LibraryClient } from "../utils/library";
-import { accessPath, googleLogin } from "@lab/domain/library.mjs";
-import { readProject } from "@lab/domain/project.mjs";
+import { accessPath, googleLogin } from "@lab/domain/library.ts";
+import { readProject } from "@lab/domain/project.ts";
 
 const props = defineProps<{
 	open: boolean;

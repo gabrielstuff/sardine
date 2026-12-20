@@ -1,6 +1,6 @@
-import { deployment } from "../scripts/deployment-settings.mjs";
+import { deployment } from "../scripts/deployment-settings.ts";
 import { bindings, defineConfig, defineContainer, exports } from "cf/config";
-import * as entrypoint from "./worker.mjs" with { type: "cf-worker" };
+import * as entrypoint from "./worker.ts" with { type: "cf-worker" };
 
 const { agentWorker: name, compatibilityDate } = deployment;
 const machine = defineContainer({

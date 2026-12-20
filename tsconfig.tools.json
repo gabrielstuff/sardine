@@ -1,0 +1,32 @@
+{
+	"extends": "./tsconfig.importer.json",
+	"compilerOptions": {
+		"types": ["node"],
+		"lib": ["es2026", "DOM", "DOM.Iterable"],
+		"erasableSyntaxOnly": true,
+		"allowJs": false
+	},
+	"include": [
+		"scripts/**/*.ts",
+		"quality/**/*.ts",
+		"examples/**/*.ts",
+		"lab/**/*.ts",
+		"agent/**/*.ts",
+		"vite.config.ts",
+		"vitest.config.ts"
+	],
+	"exclude": [
+		"scripts/library-access.test.ts",
+		"agent/test/library.test.ts",
+		"agent/test/album-project.test.ts",
+		"agent/library-item.ts",
+		"agent/snapshot-storage.ts",
+		"agent/library-agent.ts",
+		"lab/worker.ts",
+		"agent/worker.ts",
+		"agent/library-http.ts",
+		"**/cloudflare.config.ts",
+		".cloudflare",
+		"**/.cloudflare/**"
+	]
+}

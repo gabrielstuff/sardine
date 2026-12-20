@@ -1,5 +1,5 @@
-import type { Project } from "@lab/domain/project-types";
-export type { Project, EditPlan } from "@lab/domain/project-types";
+import type { Project } from "@lab/domain/contracts";
+export type { Project, EditPlan } from "@lab/domain/contracts";
 
 export interface Photo {
 	name: string;

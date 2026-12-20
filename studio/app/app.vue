@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
-import { sceneIds } from "@lab/domain/render-settings.mjs";
+import { sceneIds } from "@lab/domain/render-settings.ts";
 onMounted(() => {
 	const query = new URLSearchParams(location.search);
 	const lab = query.has("lab") || sceneIds.includes(location.hash.slice(1));

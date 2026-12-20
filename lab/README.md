@@ -1,6 +1,6 @@
 # Render lab
 
-[Open the hosted demo](https://sardine-lab.echo-null.workers.dev/?lab) or run these commands from the repository root with Node 26. The browser, Node and the Linux Container use the same JavaScript scenes. The separate Worker at the repository root links cached landscape footage.
+[Open the hosted demo](https://sardine-lab.echo-null.workers.dev/?lab) or run these commands from the repository root with Node 26. The browser, Node and the Linux Container use the same TypeScript scenes. The separate Worker at the repository root links cached landscape footage.
 
 ## Use the public demo
 
@@ -23,14 +23,14 @@ Pick one scene with `npm run lab:server -- reef`. Find every available ID in `po
 
 ## Add or remove a scene
 
-1. Copy [scenes/reef.mjs](scenes/reef.mjs) to `scenes/harbor.mjs`. Set the title, style, episode, drawing function and music in that module. Keep its episode and melody independent of list order.
+1. Copy [scenes/reef.ts](scenes/reef.ts) to `scenes/harbor.ts`. Set the title, style, episode, drawing function and music in that module. Keep its episode and melody independent of list order.
 2. Add `"harbor"` to `portrait.sceneIds` in [sardine.config.json](../sardine.config.json). Use lowercase letters, digits and hyphens. Start with a letter. The IDs `ready`, `usage` and `results` have other uses. Only add trusted source code.
 3. Run `npm run test:lab`, `npm run lab:dev` and `npm run lab:server -- harbor`. Visit the local site at `/#harbor` and inspect `out/native/harbor.mp4`. Rebuild and deploy both targets to publish the scene.
 4. To remove it, delete the ID and its module. Run the tests again. Keep at least one scene. The browser menu, Worker routes, CLI, metering and reports all use the same list. Archive old measurement sets before changing the catalog.
 
-The [scene loader](films.mjs) calls `draw(context, time, section)` on a 720 × 1280 grid. Each of four sections has three seconds of authored animation. Playback scales this clock to the configured section duration. Draw a complete frame at every time. The [music synthesizer](domain/music.mjs) uses the same section clock. Choose a stable MIDI root and stride or implement `music(note, section)` as in [the signal diagram](scenes/sound.mjs).
+The [scene loader](films.ts) calls `draw(context, time, section)` on a 720 × 1280 grid. Each of four sections has three seconds of authored animation. Playback scales this clock to the configured section duration. Draw a complete frame at every time. The [music synthesizer](domain/music.ts) uses the same section clock. Choose a stable MIDI root and stride or implement `music(note, section)` as in [the signal diagram](scenes/sound.ts).
 
-The browser [encoder](browser/encode-mp4.mjs) accepts a progress callback. The [FFmpeg encoder](ffmpeg.mjs) returns bytes and measurements to the CLI or HTTP handler. Neither scene modules nor the shared drawing and music functions need a browser, a filesystem or a Cloudflare binding. The [cost calculator](domain/container-cost.mjs) accepts measured counters and rates. A replay uses the rates saved with each measurement.
+The browser [encoder](browser/encode-mp4.ts) accepts a progress callback. The [FFmpeg encoder](ffmpeg.ts) returns bytes and measurements to the CLI or HTTP handler. Neither scene modules nor the shared drawing and music functions need a browser, a filesystem or a Cloudflare binding. The [cost calculator](domain/container-cost.ts) accepts measured counters and rates. A replay uses the rates saved with each measurement.
 
 ## Deploy the private server test
 
@@ -70,9 +70,9 @@ npm run lab:usage -- out/cloud4
 npm run lab:report
 ```
 
-[usage.mjs](usage.mjs) groups Cloudflare usage by sample, film, tier and placement. It rejects incomplete usage and duplicate placements. Repeat the query after a delay if counters are still arriving. This does not start another render. Check `cloudflare.prices` before using the calculator for a new billing period. The rates are USD per vCPU-second, GiB-second of memory and GB-second of disk. It reports gross Container compute before monthly allowances.
+[usage.ts](usage.ts) groups Cloudflare usage by sample, film, tier and placement. It rejects incomplete usage and duplicate placements. Repeat the query after a delay if counters are still arriving. This does not start another render. Check `cloudflare.prices` before using the calculator for a new billing period. The rates are USD per vCPU-second, GiB-second of memory and GB-second of disk. It reports gross Container compute before monthly allowances.
 
-[report.mjs](report.mjs) also needs `out/native` and `out/hosted`. To produce the hosted dataset, set `SARDINE_LAB_URL` to your public lab origin and run `npm run lab:browser -- "$SARDINE_LAB_URL"` against the same deployed revision. The script writes `out/results.csv` and `out/results.json`. It verifies sample IDs and price arithmetic, compares file hashes, then decodes and compares mismatching pairs.
+[report.ts](report.ts) also needs `out/native` and `out/hosted`. To produce the hosted dataset, set `SARDINE_LAB_URL` to your public lab origin and run `npm run lab:browser -- "$SARDINE_LAB_URL"` against the same deployed revision. The script writes `out/results.csv` and `out/results.json`. It verifies sample IDs and price arithmetic, compares file hashes, then decodes and compares mismatching pairs.
 
 ## Licenses
 

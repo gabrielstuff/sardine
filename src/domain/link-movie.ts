@@ -1,3 +1,4 @@
+import type { SampleIndex } from "../../lab/domain/contracts.ts";
 // Progressive MP4. Only metadata passes through the linker.
 // This pure module is also embedded in the offline editor.
 export type MovieFormat = {
@@ -10,13 +11,7 @@ const samplesPerPacket = 1024;
 const priming = samplesPerPacket;
 type Bytes = Uint8Array<ArrayBuffer>;
 
-export type Asset = {
-	key: string;
-	kind: "video" | "audio";
-	description: string; // Base64 stsd payload from the pinned encoder
-	sizes: Array<number>;
-	duration: number; // video frames or audio samples after priming
-};
+export type Asset = SampleIndex & { key: string };
 
 export type Part = { key: string; offset: number; length: number };
 export type Shot = { asset: Asset; frames: number };

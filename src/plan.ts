@@ -1,3 +1,4 @@
+import type { TitleCard } from "../lab/domain/contracts.ts";
 import { InvalidMovie } from "./mp4.ts";
 import { encodeText, assetId } from "./domain/asset-identity.ts";
 import settings from "../sardine.config.json" with { type: "json" };
@@ -64,7 +65,17 @@ function shot(value: unknown) {
 	const motion = positiveInteger(value.motion === undefined ? 1 : value.motion, maxMotionFrames);
 	// Duration and position only affect the movie index. A card's pixels
 	// depend on these values, the output format and the renderer revision.
-	return { frames, card: JSON.stringify({ title, label, colors: paletteColors[palette], motion }) };
+	const colors = paletteColors[palette];
+	if (colors.length !== 4) {
+		throw new Error("A title card needs four colors.");
+	}
+	const card: TitleCard = {
+		title,
+		label,
+		colors: [colors[0], colors[1], colors[2], colors[3]],
+		motion,
+	};
+	return { frames, card: JSON.stringify(card) };
 }
 
 export async function plan(input: unknown) {

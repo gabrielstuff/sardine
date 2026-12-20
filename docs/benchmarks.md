@@ -8,7 +8,7 @@
 
 ## Results for 19 December 2026
 
-Each film is an original 12-second animation with synthesized music, 1080 × 1920 pixels, 30 fps, H.264 and 48 kHz AAC. The [ten reference Shorts](shorts.md#what-the-references-require) informed the formats. Only the data story uses their durations. All images and audio come from [JavaScript](../lab/films.mjs).
+Each film is an original 12-second animation with synthesized music, 1080 × 1920 pixels, 30 fps, H.264 and 48 kHz AAC. The [ten reference Shorts](shorts.md#what-the-references-require) informed the formats. Only the data story uses their durations. All images and audio come from [TypeScript](../lab/films.ts).
 
 Each cell in the time columns shows **render seconds**. The two USD columns use the Cloudflare resource counters for that film. Click any film to render it yourself.
 
@@ -27,7 +27,7 @@ Render time starts before music generation and ends when the MP4 is ready. The d
 
 ## What changes the bill?
 
-[Cloudflare's Container rates](https://developers.cloudflare.com/containers/platform/pricing/) charge for active CPU and provisioned memory and disk while running. The [usage collector](../lab/usage.mjs) reads [Cloudflare GraphQL counters](https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-container-metrics/) after shutdown. It matches the film, size and sample ID and checks for a single placement. It rejects missing or partial records. Allow several minutes for telemetry to arrive.
+[Cloudflare's Container rates](https://developers.cloudflare.com/containers/platform/pricing/) charge for active CPU and provisioned memory and disk while running. The [usage collector](../lab/usage.ts) reads [Cloudflare GraphQL counters](https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-container-metrics/) after shutdown. It matches the film, size and sample ID and checks for a single placement. It rejects missing or partial records. Allow several minutes for telemetry to arrive.
 
 | Size                | Sum of render seconds | Active vCPU-s | GiB-s memory | GB-s disk |  Gross USD |
 | ------------------- | --------------------: | ------------: | -----------: | --------: | ---------: |
@@ -48,7 +48,7 @@ Use the average resource use of the six films in equal proportions. Multiply eac
 |           1,000 |                                          $0 |                $5.06 |                $5.03 |
 |          10,000 |                                          $0 |               $10.99 |               $10.87 |
 
-```js
+```ts
 const monthlyUsd =
 	5 +
 	Math.max(0, cpuSeconds - 22500) * 0.00002 +
@@ -71,13 +71,13 @@ These totals include the plan and Container compute only. Workers, Durable Objec
 
 - Each cell uses one final export. The final cloud runs overlapped between 14:49:48 and 14:51:09 UTC. The one-core signal test ran separately. Sums of individual render times exclude startup and can exceed batch time. The first pilot group took 9.8–10.3 seconds to become ready. Final starts ranged from 0.57 to 5.71 seconds.
 - Browser tests used Chrome 159 on an Apple M1 Pro. Playwright checked preview, MP4 and JSON downloads, network requests and a 390-pixel viewport. This checks page layout only on a simulated phone. Local Node 26 and Cloudflare's Linux Node 24 image used [Skia through @napi-rs/canvas](https://github.com/Brooooooklyn/canvas) and FFmpeg x264 at CRF 18 with two encoding threads. Browser and server fonts, compression and file sizes differ.
-- FFmpeg decoded all 24 outputs. [Verification](../lab/verify.mjs) checks the frame count, timestamps, format, audio level and eight sampled pictures against the original drawing functions. Video duration was 12 seconds. Browser audio had a 31 ms tail. Server audio lasted 12 seconds.
-- Five of six cloud pairs matched byte for byte. The pixel dive differed in three frames by at most one 8-bit channel level. Decoded sound matched. The [comparison script](../lab/report.mjs) records these differences and SHA-256 digests.
+- FFmpeg decoded all 24 outputs. [Verification](../lab/verify.ts) checks the frame count, timestamps, format, audio level and eight sampled pictures against the original drawing functions. Video duration was 12 seconds. Browser audio had a 31 ms tail. Server audio lasted 12 seconds.
+- Five of six cloud pairs matched byte for byte. The pixel dive differed in three frames by at most one 8-bit channel level. Decoded sound matched. The [comparison script](../lab/report.ts) records these differences and SHA-256 digests.
 - The lab accepts trusted scenes only and buffers short outputs in memory. It runs separate films concurrently. It does not split a single film across machines. These results cannot predict full-length, photorealistic, browser-DOM or footage-heavy projects. The separate [editing prototype](design.md) tests reuse of encoded shots.
 
 ## Other renderers
 
-[Remotion's browser renderer](https://www.remotion.dev/docs/client-side-rendering/) also uses WebCodecs and [Mediabunny](https://mediabunny.dev/guide/media-sources). Sardine uses the canvas and audio sources directly. For automation, one JavaScript drawing function runs locally or inside a Container without a browser process. The [four-stroke demonstration](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/engine-thermodynamic-analysis/) illustrates the engine cycle at a reduced speed.
+[Remotion's browser renderer](https://www.remotion.dev/docs/client-side-rendering/) also uses WebCodecs and [Mediabunny](https://mediabunny.dev/guide/media-sources). Sardine uses the canvas and audio sources directly. For automation, one TypeScript drawing function runs locally or inside a Container without a browser process. The [four-stroke demonstration](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/engine-thermodynamic-analysis/) illustrates the engine cycle at a reduced speed.
 
 | Published example                                                                                |            Compute USD | Workload                                                         |
 | ------------------------------------------------------------------------------------------------ | ---------------------: | ---------------------------------------------------------------- |

@@ -1,10 +1,10 @@
 import { computed, ref, shallowRef, onMounted, onUnmounted, watch } from "vue";
-import { draftFilm, fps, sampleRate } from "@lab/domain/studio.mjs";
-import { studioScore } from "@lab/domain/studio-score.mjs";
-import { createPreview, exportMovie } from "@lab/browser/studio-render.mjs";
+import { draftFilm, fps, sampleRate } from "@lab/domain/studio.ts";
+import { studioScore } from "@lab/domain/studio-score.ts";
+import { createPreview, exportMovie } from "@lab/browser/studio-render.ts";
 import { projectFile } from "./useProject";
 import type { useProject } from "./useProject";
-import { errorMessage } from "../utils/errors";
+import { errorMessage } from "@lab/domain/errors.ts";
 
 type Film = ReturnType<typeof draftFilm>;
 type FilmInput = Pick<
@@ -19,9 +19,6 @@ export function filmstrip(film: Film, images: Array<ImageBitmap>) {
 	try {
 		return film.shots.map(({ studio, seconds }) => {
 			const start = studio.startFrame;
-			if (start === undefined) {
-				throw new Error("Missing scene start frame.");
-			}
 			const length = Math.round(seconds * fps);
 			const sample = start + Math.min(Math.floor(length / 2), Math.floor(fps * 0.55));
 			renderer.draw(sample, { captions: false });
@@ -160,7 +157,7 @@ export function useFilm({ project, composition, photos, backend }: FilmInput) {
 			: null,
 	);
 	watch(rhythm, (value) => {
-		soundtrack.value = value ? studioScore(movie.value, frames.value) : null;
+		soundtrack.value = value && movie.value ? studioScore(movie.value, frames.value) : null;
 	});
 	watch([backend, () => project.value.sound], ([, sound], [, previous]) => {
 		resumeEditing();

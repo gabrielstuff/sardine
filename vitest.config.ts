@@ -6,7 +6,7 @@ export default defineConfig(({ mode }) =>
 	mode === "lab"
 		? {
 				test: {
-					include: ["lab/**/*.test.mjs", "agent/**/*.test.mjs", "scripts/**/*.test.mjs"],
+					include: ["lab/**/*.test.ts", "agent/**/*.test.ts", "scripts/**/*.test.ts"],
 					environment: "node",
 				},
 			}

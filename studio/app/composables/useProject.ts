@@ -1,10 +1,10 @@
 import type { EditPlan, Project, Photo, Snapshot, Progress } from "../types";
 import { takeFiles } from "../utils/file-input";
-import { errorMessage } from "../utils/errors";
+import { errorMessage } from "@lab/domain/errors.ts";
 import { ref, shallowRef, computed, onUnmounted } from "vue";
-import { readProject, projectPhotos } from "@lab/domain/project.mjs";
-import { studio } from "@lab/domain/studio.mjs";
-import { decodePhotos } from "@lab/browser/decode-photos.mjs";
+import { readProject, projectPhotos } from "@lab/domain/project.ts";
+import { studio } from "@lab/domain/studio.ts";
+import { decodePhotos } from "@lab/browser/decode-photos.ts";
 
 export function projectFile(plan: Project) {
 	return new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" });

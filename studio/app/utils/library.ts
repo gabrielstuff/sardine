@@ -7,8 +7,8 @@ import {
 	accessItems,
 	libraryOrigin,
 	librarySettings,
-} from "@lab/domain/library.mjs";
-import { readProject } from "@lab/domain/project.mjs";
+} from "@lab/domain/library.ts";
+import { readProject } from "@lab/domain/project.ts";
 
 interface SaveOptions {
 	name: string;

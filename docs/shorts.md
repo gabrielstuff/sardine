@@ -1,6 +1,6 @@
 # Ten Shorts. Two giants.
 
-This study covers the earlier caption editor and its cost model. The [six new films](benchmarks.md) use JavaScript and include measured Cloudflare usage.
+This study covers the earlier caption editor and its cost model. The [six new films](benchmarks.md) use TypeScript and include measured Cloudflare usage.
 
 Eight of the ten examples last less than a minute. Their median across all ten is 40.881 seconds. The two longest run for 211.902 seconds of the 496.190-second total, or 42.7%. These are playback durations. They tell us nothing about audience retention or CPU use.
 
@@ -10,21 +10,20 @@ Eight of the ten examples last less than a minute. Their median across all ten i
 
 Open the generated `out/clean.html` in a recent Chromium browser. Press Play. Select a timestamp to seek. Save the MP4, change caption five, then save again. The green sections show what the next export can reuse. Save JSON to keep edits after closing the tab. VTT saves the caption track separately. The editor works with the bundled example only.
 
-To generate it from source, use Python 3.12, Node 26, FFmpeg with libx264, and ffprobe. The example uses Arial Bold and Menlo on macOS, or DejaVu Sans Bold and DejaVu Sans Mono in the standard Debian font directory. The following commands run from the project root.
+Install Node 26, rustup, FFmpeg with libx264 and ffprobe. The example uses the pinned DejaVu fonts from npm. Run these commands from the project root.
 
 ```sh
-python3.12 -m venv .venv
-. .venv/bin/activate
-python -m pip install Pillow==10.4.0 numpy==2.1.2
-python examples/shorts/render.py
-python examples/shorts/render.py --studio
-python examples/shorts/verify.py
+npm ci
+node examples/shorts/render.ts
+node examples/shorts/render.ts --studio
+node examples/shorts/browser-test.ts
+node examples/shorts/verify.ts
 ```
 
 - The first render produces `out/ten-shorts.mp4` with permanent captions. The second produces a clean MP4, WebVTT subtitles and a standalone HTML file. Use `--sidecar` for just the clean video and subtitles.
-- Use `python examples/shorts/render.py --cut path/to/cut.json --output out/edited.mp4` to apply a saved edit. Node links the encoded blocks and a continuous audio track. No Docker engine, Worker, API key or npm install is needed here.
+- Use `node examples/shorts/render.ts --cut path/to/cut.json --output out/edited.mp4` to apply a saved edit. Node links the encoded blocks and a continuous audio track. Rust packages the tracks locally. You can run this without Docker or Cloudflare credentials.
 - The example expects ten durations and two above 100 seconds. Caption starts are increasing frame numbers between 0 and 539. Each caption lasts until the next start. Use up to 38 printable characters per line. The agent can change times in JSON. A browser editor session changes text only.
-- Browser export requires [WebCodecs](https://developer.mozilla.org/en-US/docs/Web/API/VideoEncoder) with H.264 decode and encode support. For unsupported setups, save JSON and use the local command. Browser typography and compression can differ from Python. The browser decodes and recompresses a prepared source with each new caption. It always starts from the clean picture.
+- Browser export requires [WebCodecs](https://developer.mozilla.org/en-US/docs/Web/API/VideoEncoder) with H.264 decode and encode support. For unsupported setups, save JSON and use the local command. Browser typography and compression can differ from local rendering. The browser decodes and recompresses a prepared source with each new caption. It always starts from the clean picture.
 
 ## What the references require
 
@@ -47,9 +46,9 @@ I sampled the pictures at several times in each Short and read player durations.
 
 Clip 10 suggests a test. Can an agent revise one sentence without redoing the film? This example puts the second caption across frames 57–126. It crosses a scene change at frame 120 and touches three independently encoded two-second blocks. Caption five covers exactly one block. The encoder receives only the caption events visible inside each block. Audio runs continuously.
 
-One run on an Apple M1 Pro, 720 × 1280, 30 fps. Times cover the render function through MP4 assembly. The browser timer starts after the HTML and prepared picture are loaded and ends at the download request. Python timings exclude process startup. This is a local example with one template.
+Historical measurements from the previous renderer on an Apple M1 Pro, 720 × 1280, 30 fps. Times cover the render function through MP4 assembly. The browser timer starts after the HTML and prepared picture are loaded and ends at the download request. The original timings exclude process startup. Run `npm run test:shorts` to measure the current TypeScript and Rust implementation. This is a local example with one template.
 
-| Operation                 |            Python video blocks | Browser video blocks | Verified result                                          |
+| Operation                 |          Original video blocks | Browser video blocks | Verified result                                          |
 | ------------------------- | -----------------------------: | -------------------: | -------------------------------------------------------- |
 | First export              |         9 plus music in 6.04 s |          9 in 2.06 s | 540 pictures, H.264 and AAC, 18 s                        |
 | Change caption five       |                    1 in 0.67 s |          1 in 0.25 s | Only frames 240–299 differ. Decoded sound matches.       |
@@ -57,7 +56,7 @@ One run on an Apple M1 Pro, 720 × 1280, 30 fps. Times cover the render function
 | Repeat unchanged          |                    0 in 0.14 s |                    0 | Identical file bytes within each renderer                |
 | Change separate subtitles | 0 in 0.14 s after clean render |            0 for VTT | Same clean video, new text                               |
 
-To verify the browser independently, export the original, replace caption five with “Only two exceed 100 seconds.” and export again. Run `python examples/shorts/verify.py --browser first.mp4 edit.mp4`. FFmpeg decodes both files and compares every frame and the entire audio track. The browser holds the last variant of each block in memory until reload. The Python cache lives beside the output. Changing the video data currently invalidates all picture blocks.
+To verify the browser independently, export the original, replace caption five with “Only two exceed 100 seconds.” and export again. Run `node examples/shorts/verify.ts --browser first.mp4 edit.mp4`. FFmpeg decodes both files and compares every frame and the entire audio track. The browser holds the last variant of each block in memory until reload. The local cache lives beside the output. Changing the video data currently invalidates all picture blocks.
 
 ## Which Cloudflare plan?
 

@@ -4,7 +4,7 @@ import { takeFiles } from "../utils/file-input";
 import { useStudioLocation } from "../composables/useStudioLocation";
 import { useFilm, filmstrip } from "../composables/useFilm";
 import { useProject, examples, photoTypes } from "../composables/useProject";
-import { studio, fps, dimensions, draftFilm } from "@lab/domain/studio.mjs";
+import { studio, fps, dimensions, draftFilm } from "@lab/domain/studio.ts";
 const { source, accountsEnabled, query } = useStudioLocation();
 const {
 	project,

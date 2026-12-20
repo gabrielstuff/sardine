@@ -1,6 +1,6 @@
 import { bindings, defineConfig, exports } from "cf/config";
-import { deployment } from "./scripts/deployment-settings.mjs";
-import { accessBuild, accountBuild } from "./scripts/library-access.mjs";
+import { deployment } from "./scripts/deployment-settings.ts";
+import { accessBuild, accountBuild } from "./scripts/library-access.ts";
 import * as operatorWorker from "./studio/library-worker.ts" with { type: "cf-worker" };
 import * as accountWorker from "./studio/account-worker.ts" with { type: "cf-worker" };
 

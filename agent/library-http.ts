@@ -1,5 +1,5 @@
-import { libraryOrigin } from "../lab/domain/library.mjs";
-import { validatePhoto } from "./domain/photo-validation.mjs";
+import { libraryOrigin } from "../lab/domain/library.ts";
+import { validatePhoto } from "./domain/photo-validation.ts";
 import {
 	activeItem,
 	fileKey,
@@ -9,7 +9,7 @@ import {
 	permitsShare,
 	validSession,
 	snapshot,
-} from "./domain/library.mjs";
+} from "./domain/library.ts";
 
 type Entry = ReturnType<typeof snapshot>;
 type ItemFor = (id: string) => {

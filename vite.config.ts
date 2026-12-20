@@ -1,8 +1,8 @@
 import workersLint from "@cloudflare/oxlint-config/vite-plus";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig } from "vite-plus";
-import { packageStudio, buildStudio, writeLicenses } from "./scripts/package-studio.mjs";
-import { siteDirectory, labDevDirectory } from "./scripts/studio-site.mjs";
+import { packageStudio, buildStudio, writeLicenses } from "./scripts/package-studio.ts";
+import { siteDirectory, labDevDirectory } from "./scripts/studio-site.ts";
 
 export default defineConfig(({ mode }) => ({
 	envDir: false,
@@ -24,6 +24,9 @@ export default defineConfig(({ mode }) => ({
 			name: "package-studio",
 			applyToEnvironment: (environment) => environment.name === "client",
 			writeBundle({ dir }) {
+				if (!dir) {
+					throw new Error("Missing Vite output directory");
+				}
 				writeLicenses(dir);
 				if (mode !== "lab-dev") {
 					packageStudio(dir);

@@ -1,4 +1,4 @@
-import { deployment } from "../scripts/deployment-settings.mjs";
+import { deployment } from "../scripts/deployment-settings.ts";
 import { bindings, defineConfig, defineContainer, exports } from "cf/config";
 import * as entrypoint from "./worker.ts" with { type: "cf-worker" };
 

@@ -1,18 +1,11 @@
 {
-	"compilerOptions": {
-		"target": "es2024",
-		"lib": ["es2026"],
-		"module": "preserve",
-		"moduleResolution": "bundler",
-		"types": ["@cloudflare/vitest-plugin/types"],
-		"strict": true,
-		"noEmit": true,
-		"allowImportingTsExtensions": true,
-		"isolatedModules": true,
-		"verbatimModuleSyntax": true,
-		"skipLibCheck": true,
-		"resolveJsonModule": true,
-		"allowJs": true
-	},
-	"include": ["src", "test", "renderer/cloudflare.config.ts", "renderer/.cloudflare/types"]
+	"files": [],
+	"references": [
+		{ "path": "./tsconfig.importer.json" },
+		{ "path": "./agent" },
+		{ "path": "./lab" },
+		{ "path": "./studio" },
+		{ "path": "./studio/auth" },
+		{ "path": "./tsconfig.tools.json" }
+	]
 }

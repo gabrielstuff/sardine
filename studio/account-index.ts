@@ -1,6 +1,6 @@
-import type { snapshot } from "../agent/domain/library.mjs";
-import { librarySettings } from "../lab/domain/library.mjs";
-import { activeItem, itemPattern, summary } from "../agent/domain/library.mjs";
+import type { snapshot } from "../agent/domain/library.ts";
+import { librarySettings } from "../lab/domain/library.ts";
+import { activeItem, itemPattern, summary } from "../agent/domain/library.ts";
 
 // An empty library needs no row.
 const schema = [

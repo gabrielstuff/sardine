@@ -8,9 +8,9 @@ RUN npm ci --omit=dev --no-fund --no-audit --ignore-scripts \
 COPY sardine.config.json ./
 COPY lab/domain/ ./lab/domain/
 COPY lab/scenes/ ./lab/scenes/
-COPY lab/films.mjs ./lab/
+COPY lab/films.ts ./lab/
 COPY agent/domain/ ./agent/domain/
 COPY agent/engine/ ./agent/engine/
 USER nobody
 EXPOSE 8080
-CMD ["node", "agent/engine/http.mjs"]
+CMD ["node", "agent/engine/http.ts"]

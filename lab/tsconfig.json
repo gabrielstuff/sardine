@@ -1,4 +1,4 @@
 {
-	"extends": "../tsconfig.json",
+	"extends": "../tsconfig.importer.json",
 	"include": ["./worker.ts", "./cloudflare.config.ts", "./.cloudflare/types"]
 }

@@ -11,12 +11,11 @@ dist/
 codedb.snapshot
 out/
 sardine.mp4
-__pycache__/
-.venv/
-.ruff_cache/
 
 .sardine/
 .nuxt/
 .harness/
 .output/
 studio/dist
+
+renderer/target/

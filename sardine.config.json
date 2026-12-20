@@ -89,7 +89,7 @@
 		"maxRecipeBytes": 65536,
 		"maxTextLength": 48,
 		"maxMotionFrames": 120,
-		"cacheRevision": "sardine-v2",
+		"cacheRevision": "sardine-v3",
 		"palettes": {
 			"abyss": ["#061e33", "#fff4d6", "#f35b39", "#1a5270"],
 			"coral": ["#fa603a", "#171d2d", "#fff7da", "#d6452f"],
@@ -121,7 +121,7 @@
 		"agentWorker": "sardine-agents"
 	},
 	"agent": {
-		"revision": "studio-12",
+		"revision": "studio-13",
 		"crf": { "default": 18, "rotary": 21 },
 		"maxShots": 48,
 		"maxSeconds": 180,

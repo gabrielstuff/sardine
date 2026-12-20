@@ -1,5 +1,6 @@
 import settings from "../../sardine.config.json" with { type: "json" };
-export type AssetInput = "card" | "audio" | "video";
+import type { MediaKind } from "../../lab/domain/contracts.ts";
+export type AssetInput = "card" | MediaKind;
 export const encodeText = (value: string) => new TextEncoder().encode(value);
 
 export async function digest(bytes: Uint8Array<ArrayBuffer>) {

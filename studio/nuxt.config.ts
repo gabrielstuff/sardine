@@ -3,8 +3,8 @@ import type { ModuleOptions as UIOptions } from "@nuxt/ui";
 import type { ModuleOptions as IconOptions } from "@nuxt/icon";
 import { formatDate } from "compatx";
 import { fileURLToPath } from "node:url";
-import { labDevDirectory } from "../scripts/studio-site.mjs";
-import { deployment } from "../scripts/deployment-settings.mjs";
+import { labDevDirectory } from "../scripts/studio-site.ts";
+import { deployment } from "../scripts/deployment-settings.ts";
 // Module options are normally typed by Nuxt after the first build.
 const moduleOptions = {
 	ui: { fonts: false, colorMode: false } satisfies UIOptions,

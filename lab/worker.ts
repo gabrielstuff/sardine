@@ -1,8 +1,8 @@
 import { DurableObject, exports } from "cloudflare:workers";
 
 import { isConfiguredInstance } from "../src/configured-instance.ts";
-import { isScenePath } from "./domain/render-settings.mjs";
-import { defaultInstance } from "./domain/instances.mjs";
+import { isScenePath } from "./domain/render-settings.ts";
+import { defaultInstance } from "./domain/instances.ts";
 
 function instanceType(req: Request) {
 	const instance = req.headers.get("x-instance") ?? defaultInstance;

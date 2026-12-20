@@ -1,1 +1,12 @@
-{ "extends": "../tsconfig.json", "include": ["./*.ts", "./.cloudflare/types"] }
+{
+	"extends": "../tsconfig.importer.json",
+	"include": [
+		"./worker.ts",
+		"./library*.ts",
+		"./snapshot-storage.ts",
+		"./cloudflare.config.ts",
+		"./test/library.test.ts",
+		"./test/album-project.test.ts",
+		"./.cloudflare/types"
+	]
+}

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { takeFiles } from "../utils/file-input";
 import type { EditPlan } from "../types";
-import { errorMessage } from "../utils/errors";
+import { errorMessage } from "@lab/domain/errors.ts";
 import { ref, shallowRef, onMounted, onBeforeUnmount } from "vue";
-import { studio } from "@lab/domain/studio.mjs";
-import { mediaURL, parseEdit } from "@lab/domain/edit.mjs";
-import { inspectVideo } from "@lab/browser/inspect-video.mjs";
+import { studio } from "@lab/domain/studio.ts";
+import { mediaURL, parseEdit } from "@lab/domain/edit.ts";
+import { inspectVideo } from "@lab/browser/inspect-video.ts";
 
 const emit = defineEmits<{ apply: [edit: EditPlan]; reading: [active: boolean] }>();
 const file = ref<HTMLInputElement | null>(null),

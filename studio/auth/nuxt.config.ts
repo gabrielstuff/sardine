@@ -2,7 +2,7 @@ import type {} from "nitro/vite";
 import { formatDate } from "compatx";
 import { fileURLToPath } from "node:url";
 import { defineNuxtConfig } from "nuxt/config";
-import { deployment } from "../../scripts/deployment-settings.mjs";
+import { deployment } from "../../scripts/deployment-settings.ts";
 
 export default defineNuxtConfig({
 	compatibilityDate: formatDate(deployment.compatibilityDate),

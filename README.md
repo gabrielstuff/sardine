@@ -140,7 +140,7 @@ npm run lab:server
 npm run lab:verify -- out/native
 ```
 
-Look in `out/native` for MP4s and CPU measurements. Edit one module in [lab/scenes](lab/scenes) to change its pictures and sound. [The lab guide](lab/README.md) explains browser export, the private Container benchmark and cost collection. Only the original editing study below needs Python on your machine.
+Look in `out/native` for MP4s and CPU measurements. Edit one module in [lab/scenes](lab/scenes) to change its pictures and sound. [The lab guide](lab/README.md) explains browser export, the private Container benchmark and cost collection.
 
 ## Configure Sardine
 
@@ -187,7 +187,7 @@ The Cloudflare server is a working prototype for one trusted operator. It makes 
 
 The [Shorts study](docs/shorts.md) includes an original 18-second animation, an editor that runs in your browser and a cost comparison. The editor uses a prepared 720 × 1280 film and the same MP4 linker as the Worker. It exports MP4, VTT and JSON. Start here to try an edit without Docker or a Cloudflare plan.
 
-With Python 3.12, Pillow, NumPy, Node 26 and FFmpeg installed, run `python examples/shorts/render.py --studio`. Open `out/clean.html` in a recent Chromium browser. Save an MP4, change caption five, then save again. Only one two-second section should need an encoder. See [setup and verification](docs/shorts.md#how-to-try-the-editor) for exact commands.
+Install Node 26, Rust with rustup and FFmpeg. Run `npm ci` and `node examples/shorts/render.ts --studio`. Open `out/clean.html` in a recent Chromium browser. Save an MP4, change caption five, then save again. Only one two-second section should need an encoder. See [setup and verification](docs/shorts.md#how-to-try-the-editor) for exact commands.
 
 ## Make your first movie
 
@@ -210,7 +210,7 @@ Open `sardine.mp4`. The first run uses three distinct cards in four shots. The s
 
 ## Make a series
 
-Run `npm run factory`. The [factory example](examples/factory.mjs) makes three nine-second port films with an original [soundtrack](examples/score.mjs). Each film uses a common opening and ending. A fresh run encodes five visual sources across nine placements. Edit the destination list and run it again. The files are in `out/`.
+Run `npm run factory`. The [factory example](examples/factory.ts) makes three nine-second port films with an original [soundtrack](examples/score.ts). Each film uses a common opening and ending. A fresh run encodes five visual sources across nine placements. Edit the destination list and run it again. The files are in `out/`.
 
 ## Use your own footage
 
@@ -250,9 +250,11 @@ The movie response gives the relative `path`, total `bytes`, `indexBytes`, timel
 
 For Studio alone, run `npm ci` and `npm run studio:verify` with desktop Chrome installed. This tests the packaged app, including project recovery, cancellation and exports at all configured sizes. No Cloudflare login is required.
 
-Run `npm run check` with Node 26 before a release. It checks the Worker types, Nuxt configurations, authentication routes and Vue templates. Vite+ fails on warnings and invalid throws. [nuxt-harness](https://github.com/edumapper/nuxt-harness) runs its static checks and typed ESLint rules on both Nuxt projects. Run `npm run lint` for lint checks alone. The quality package uses TypeScript 6 for Vue and ESLint. The Workers use TypeScript 7.
+For a release, install Node 26 and rustup. The [toolchain file](rust-toolchain.toml) selects Rust 1.91.1, rustfmt, Clippy and the WebAssembly target. Run `npm run check`. It checks the Worker types, Nuxt configurations, authentication routes and Vue templates. Vite+ fails on warnings and invalid throws. [nuxt-harness](https://github.com/edumapper/nuxt-harness) runs its static checks and typed ESLint rules on both Nuxt projects. Run `npm run lint` for lint checks alone. The quality package uses TypeScript 6 for Vue and ESLint. The Workers use TypeScript 7.
 
-Studio requires TypeScript, including `<script setup lang="ts">` in Vue components. The command-line tools and parts of the render engine still use JavaScript. Worker failure events use evlog. Record the operation, HTTP status and error category. Keep request data, credentials and provider messages out of logs.
+Use TypeScript for the Workers, Studio, CLI, MCP server, tests and examples. Use `<script setup lang="ts">` in Vue components. Rust builds the native importer and the WebAssembly pixel kernel. The kernel supplies the CPU pixel filter and the lookup table for WebGL. Edit [shared types](renderer/src/lib.rs) in Rust. Run `npm run generate` to update the [ts-rs declarations](lab/domain/contracts.ts) and embedded kernel. Commit both generated files. The Cloudflare button uses these files directly, so Studio users do not need a Rust compiler.
+
+`npm run check:rust` checks formatting, Clippy, Rust tests and generated file consistency. Worker failure events use evlog. Record the operation, HTTP status and error category. Keep request data, credentials and provider messages out of logs.
 
 For the full suite, install FFmpeg with libx264, ffprobe and Docker. Tests create a temporary local credential. Only the last three commands below require a running local importer and its development token.
 
@@ -285,8 +287,8 @@ The clip importer is synchronous. Keep the connection open. After a disconnect o
 
 ## Extend it
 
-1. Edit [the template](renderer/cards.py) or add a new normalized input to [the encoder](renderer/server.py). Keep file parsing inside the Container.
+1. Edit [the template](renderer/src/cards.rs) or add a new normalized input to [the encoder](renderer/src/encoder.rs). Keep file parsing inside the Container.
 2. Validate every pixel-affecting field in [the planner](src/plan.ts). Include it in the serialized recipe. Bump `landscape.cacheRevision` in [sardine.config.json](sardine.config.json) after changing the template, fonts or encoder implementation. New [asset IDs](src/domain/asset-identity.ts) include the relevant media format and resolved card colors. Existing published movies keep their stored bytes. The first submission after this change can encode sources again. Reimport footage when the video description changes.
 3. Preserve the [MP4 contract](src/domain/link-movie.ts). Add a test for timing and reuse. Run the checks and include measurements with your contribution.
 
-The Worker links MP4 sample tables without native libraries. The Container uses Debian, FFmpeg, libx264, Pillow and DejaVu fonts. Review their licenses before distributing a built image.
+The Worker links MP4 sample tables without native libraries. The Container uses Debian, FFmpeg, libx264, tiny-skia, fontdue and DejaVu fonts. Review their licenses before distributing a built image.

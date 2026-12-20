@@ -1,7 +1,7 @@
 import type { Account } from "./session";
 import type { AccountSnapshot } from "./account-worker";
-import type { snapshot } from "../agent/domain/library.mjs";
-import { accountItems } from "../lab/domain/library.mjs";
+import type { snapshot } from "../agent/domain/library.ts";
+import { accountItems } from "../lab/domain/library.ts";
 import { libraryRoute } from "../agent/library-http.ts";
 import { owns, listOwned, reserve } from "./account-index";
 import { denied, libraryRequestFor } from "./library-worker";

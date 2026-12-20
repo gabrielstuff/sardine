@@ -7,7 +7,7 @@ RUN npm install --no-fund --no-audit --ignore-scripts --no-save @napi-rs/canvas@
 COPY sardine.config.json ./
 COPY lab/domain/ ./lab/domain/
 COPY lab/scenes/ ./lab/scenes/
-COPY lab/films.mjs lab/native.mjs lab/ffmpeg.mjs ./lab/
+COPY lab/films.ts lab/native.ts lab/ffmpeg.ts ./lab/
 USER nobody
 EXPOSE 8080
-CMD ["node", "lab/native.mjs", "--listen"]
+CMD ["node", "lab/native.ts", "--listen"]

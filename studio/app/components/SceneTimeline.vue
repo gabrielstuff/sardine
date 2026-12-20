@@ -2,7 +2,7 @@
 import { isInput } from "../utils/file-input";
 import type { Scene } from "../composables/useFilm";
 import { computed, ref, watchEffect } from "vue";
-import { fps } from "@lab/domain/studio.mjs";
+import { fps } from "@lab/domain/studio.ts";
 const props = defineProps<{
 	scenes: Array<Scene>;
 	frame: number;

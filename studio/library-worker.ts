@@ -1,6 +1,7 @@
 import { reportFailure, unavailable } from "../src/worker-errors";
 import { createRemoteJWKSet, jwtVerify, errors } from "jose";
-import { accessPath, accessItems } from "../lab/domain/library.mjs";
+import type { JWTVerifyGetKey } from "jose";
+import { accessPath, accessItems } from "../lab/domain/library.ts";
 
 // An invalid assertion needs sign-in. A key service failure needs a retry.
 const credentialErrors = new Set<unknown>([
@@ -40,10 +41,14 @@ export function libraryRequestFor(target: URL, request: Request) {
 	return upstream;
 }
 
-export function libraryGateway(keysFor = accessKeys) {
+type GatewayEnv = Pick<
+	Env,
+	"ACCESS_ISSUER" | "ACCESS_AUDIENCE" | "STUDIO_ORIGIN" | "AGENT_ORIGIN"
+> & { ACCOUNTS?: D1Database; LIBRARY?: { fetch(request: Request): Promise<Response> } };
+export function libraryGateway(keysFor: (issuer: string) => JWTVerifyGetKey = accessKeys) {
 	let issuer: string | undefined;
-	let keys: ReturnType<typeof accessKeys> | undefined;
-	return async function handle(request: Request, env: Env): Promise<Response> {
+	let keys: JWTVerifyGetKey | undefined;
+	return async function handle(request: Request, env: GatewayEnv): Promise<Response> {
 		const url = new URL(request.url);
 		const login = url.pathname === accessPath;
 		const items = url.pathname === accessItems || url.pathname.startsWith(accessItems + "/");
