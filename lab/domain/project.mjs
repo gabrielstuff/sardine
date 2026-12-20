@@ -16,7 +16,7 @@ export function readProject(value) {
 		photos.length !== photoCount ||
 		photos.some((name) => typeof name !== "string" || !name || name.length > 512)
 	) {
-		throw Error("Choose a Sardine project JSON file with its original photo names.");
+		throw new Error("Choose a Sardine project JSON file with its original photo names.");
 	}
 	const project = {
 		brief,
@@ -37,7 +37,7 @@ export function readProject(value) {
 			manualSeconds < 1 ||
 			manualSeconds > studio.maxSeconds
 		) {
-			throw Error("Check the saved aspect ratio and duration.");
+			throw new Error("Check the saved aspect ratio and duration.");
 		}
 		project.manualSettings = { aspect: manualAspect, seconds: manualSeconds };
 	}
@@ -45,12 +45,17 @@ export function readProject(value) {
 	return project;
 }
 
+/** @template {{name:string}} T
+ * @param {string[]} names
+ * @param {T[]} selected
+ * @returns {T[]}
+ */
 export function projectPhotos(names, selected) {
 	const available = [...selected];
 	return names.map((name) => {
 		const index = available.findIndex((file) => file.name === name);
 		if (index < 0) {
-			throw Error("Select the original photos together. Missing photo: " + name);
+			throw new Error("Select the original photos together. Missing photo: " + name);
 		}
 		return available.splice(index, 1)[0];
 	});

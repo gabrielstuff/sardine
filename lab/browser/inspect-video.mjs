@@ -15,7 +15,7 @@ function waitForVideo(video, name, signal) {
 		};
 		const failed = () =>
 			finish(
-				Error(
+				new Error(
 					"The browser cannot read that link. Use a direct video link with sharing enabled, or select your own video file.",
 				),
 			);
@@ -37,7 +37,7 @@ export async function inspectVideo(source, signal, progress) {
 		remote &&
 		/(^|\.)(instagram\.com|youtube\.com|youtu\.be|tiktok\.com)$/i.test(remote.hostname)
 	) {
-		throw Error("This link opens a social page. Choose your video file or use an agent below.");
+		throw new Error("This link opens a social page. Choose your video file or use an agent below.");
 	}
 	const target = remote?.href ?? URL.createObjectURL(source);
 	const video = document.createElement("video");
@@ -51,7 +51,7 @@ export async function inspectVideo(source, signal, progress) {
 		await ready;
 		const duration = Math.min(video.duration, studio.maxSeconds);
 		if (!Number.isFinite(duration) || duration < 1) {
-			throw Error("Select at least one second of video.");
+			throw new Error("Select at least one second of video.");
 		}
 		const sample = document.createElement("canvas");
 		sample.width = 32;

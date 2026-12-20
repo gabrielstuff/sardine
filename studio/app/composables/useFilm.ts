@@ -2,14 +2,26 @@ import { computed, ref, shallowRef, onMounted, onUnmounted, watch } from "vue";
 import { draftFilm, fps, sampleRate } from "@lab/domain/studio.mjs";
 import { studioScore } from "@lab/domain/studio-score.mjs";
 import { createPreview, exportMovie } from "@lab/browser/studio-render.mjs";
-import { projectFile } from "./useProject.js";
+import { projectFile } from "./useProject";
+import type { useProject } from "./useProject";
+import { errorMessage } from "../utils/errors";
+
+type Film = ReturnType<typeof draftFilm>;
+type FilmInput = Pick<
+	ReturnType<typeof useProject>,
+	"project" | "composition" | "photos" | "backend"
+>;
+export type Scene = ReturnType<typeof filmstrip>[number];
 
 // Render small, caption-free stills. The timeline crops each image to its clip width.
-export function filmstrip(film, images) {
+export function filmstrip(film: Film, images: Array<ImageBitmap>) {
 	const renderer = createPreview(film, images, 240);
 	try {
 		return film.shots.map(({ studio, seconds }) => {
 			const start = studio.startFrame;
+			if (start === undefined) {
+				throw new Error("Missing scene start frame.");
+			}
 			const length = Math.round(seconds * fps);
 			const sample = start + Math.min(Math.floor(length / 2), Math.floor(fps * 0.55));
 			renderer.draw(sample, { captions: false });
@@ -21,21 +33,25 @@ export function filmstrip(film, images) {
 	}
 }
 
-export function useFilm({ project, composition, photos, backend }) {
-	const canvas = ref(null),
-		player = ref(null);
-	const movie = shallowRef(null),
-		scenes = shallowRef([]),
-		soundtrack = shallowRef(null);
+export function useFilm({ project, composition, photos, backend }: FilmInput) {
+	const canvas = ref<HTMLCanvasElement | null>(null),
+		player = ref<HTMLVideoElement | null>(null);
+	const movie = shallowRef<Film | null>(null),
+		scenes = shallowRef<Array<Scene>>([]),
+		soundtrack = shallowRef<Float32Array<ArrayBuffer> | null>(null);
 	const score = computed(() => (project.value.sound ? soundtrack.value : null));
 	const frame = ref(0),
 		frames = ref(0),
 		playing = ref(false),
 		encoding = ref(false);
-	const result = ref(null),
+	const result = ref<{ name: string; url: string; plan: string } | null>(null),
 		status = ref(""),
 		error = ref("");
-	let preview, request, controller, audio, track;
+	let preview: ReturnType<typeof createPreview> | null = null;
+	let request = 0;
+	let controller: AbortController | null = null;
+	let audio: AudioContext | undefined;
+	let track: AudioBufferSourceNode | null = null;
 	const images = () => photos.value.map((item) => item.bitmap);
 	function pause() {
 		playing.value = false;
@@ -43,13 +59,13 @@ export function useFilm({ project, composition, photos, backend }) {
 		track?.stop();
 		track = null;
 	}
-	function draw(index) {
+	function draw(index: number) {
 		if (!preview) {
 			return;
 		}
 		frame.value = index;
 		preview.draw(index);
-		canvas.value.getContext("2d").drawImage(preview.canvas, 0, 0);
+		canvas.value?.getContext("2d")?.drawImage(preview.canvas, 0, 0);
 	}
 	function edit() {
 		player.value?.pause();
@@ -64,7 +80,7 @@ export function useFilm({ project, composition, photos, backend }) {
 		edit();
 		draw(frame.value);
 	}
-	function seek(index) {
+	function seek(index: number) {
 		const target = Math.max(0, Math.min(frames.value - 1, index));
 		if (player.value) {
 			player.value.pause();
@@ -75,7 +91,7 @@ export function useFilm({ project, composition, photos, backend }) {
 		pause();
 		draw(target);
 	}
-	const now = () => (track ? audio.currentTime : performance.now() / 1000);
+	const now = () => (track && audio ? audio.currentTime : performance.now() / 1000);
 	function toggle() {
 		if (playing.value) {
 			return pause();
@@ -86,7 +102,7 @@ export function useFilm({ project, composition, photos, backend }) {
 		if (frame.value === frames.value - 1) {
 			draw(0);
 		}
-		if (score.value && window.AudioContext) {
+		if (score.value && typeof AudioContext !== "undefined") {
 			audio ??= new AudioContext();
 			void audio.resume();
 			const buffer = audio.createBuffer(1, score.value.length, sampleRate);
@@ -120,6 +136,9 @@ export function useFilm({ project, composition, photos, backend }) {
 		frames.value = 0;
 		frame.value = 0;
 		try {
+			if (!canvas.value) {
+				return;
+			}
 			const film = draftFilm(composition.value);
 			const bitmaps = images();
 			preview = createPreview(film, bitmaps);
@@ -131,29 +150,25 @@ export function useFilm({ project, composition, photos, backend }) {
 			movie.value = film;
 			draw(0);
 		} catch (error_) {
-			error.value = error_.message;
+			error.value = errorMessage(error_);
 		}
 	}
 	// Captions do not change the soundtrack. Synthesise once per rhythm.
 	const rhythm = computed(() =>
 		movie.value?.music
-			? [movie.value.shots[0].studio.style, ...scenes.value.map((s) => s.length)].join()
+			? [movie.value.shots[0]?.studio.style, ...scenes.value.map((s) => s.length)].join()
 			: null,
 	);
 	watch(rhythm, (value) => {
 		soundtrack.value = value ? studioScore(movie.value, frames.value) : null;
 	});
-	watch(backend, resumeEditing);
-	watch(
-		() => project.value.sound,
-		() => {
-			resumeEditing();
-			if (playing.value) {
-				pause();
-				toggle();
-			}
-		},
-	);
+	watch([backend, () => project.value.sound], ([, sound], [, previous]) => {
+		resumeEditing();
+		if (sound !== previous && playing.value) {
+			pause();
+			toggle();
+		}
+	});
 	function cancel() {
 		controller?.abort();
 	}
@@ -175,7 +190,7 @@ export function useFilm({ project, composition, photos, backend }) {
 				report,
 			} = await exportMovie(
 				{ movie: film, images: images(), backend: backend.value, audio: score.value },
-				(index) => {
+				(index: number) => {
 					draw(index);
 					status.value = "Rendering frame " + (index + 1) + " of " + frames.value;
 				},
@@ -205,7 +220,7 @@ export function useFilm({ project, composition, photos, backend }) {
 		} catch (error_) {
 			status.value = controller.signal.aborted
 				? "Export cancelled. You can continue editing."
-				: "Export failed. " + error_.message;
+				: "Export failed. " + errorMessage(error_);
 		} finally {
 			encoding.value = false;
 			controller = null;
@@ -215,7 +230,7 @@ export function useFilm({ project, composition, photos, backend }) {
 		cancel();
 		pause();
 	}
-	let unwatch;
+	let unwatch: (() => void) | undefined;
 	onMounted(async () => {
 		window.addEventListener("pagehide", stop);
 		await Promise.allSettled(

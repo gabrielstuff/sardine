@@ -1,6 +1,6 @@
 import { getUserSession } from "#imports/server";
 import { defineHandler } from "nuxt/server";
-import { ownerKey } from "../../../owner.mjs";
+import { ownerKey } from "~~/owner";
 export default defineHandler(async (event) => {
 	const { user } = await getUserSession(event);
 	if (!user?.login) {

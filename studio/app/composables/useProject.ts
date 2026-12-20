@@ -1,19 +1,35 @@
+import type { EditPlan, Project, Photo, Snapshot, Progress } from "../types";
+import { takeFiles } from "../utils/file-input";
+import { errorMessage } from "../utils/errors";
 import { ref, shallowRef, computed, onUnmounted } from "vue";
 import { readProject, projectPhotos } from "@lab/domain/project.mjs";
 import { studio } from "@lab/domain/studio.mjs";
 import { decodePhotos } from "@lab/browser/decode-photos.mjs";
 
-export function projectFile(plan) {
+export function projectFile(plan: Project) {
 	return new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" });
 }
 
+const defaultExample = { name: "Coast", brief: "By the Sea", look: "auto" };
 export const examples = [
-	{ name: "Coast", brief: "By the Sea", look: "auto" },
+	defaultExample,
 	{ name: "City", brief: "Tokyo at night", look: "auto" },
 	{ name: "Alpine", brief: "Alpine trails", look: "auto" },
 	{ name: "8-bit", brief: "Pixel sunset", look: "pixel" },
 ];
 export const photoTypes = "image/jpeg,image/png,image/webp,image/avif";
+function validatePhotos(photos: Array<Photo>, selected: Array<File>) {
+	if (photos.length + selected.length > studio.maxPhotos) {
+		throw new Error("Select up to " + studio.maxPhotos + " photos.");
+	}
+	const names = new Set(photos.map((photo) => photo.name));
+	for (const { name } of selected) {
+		if (names.has(name)) {
+			throw new Error("Each photo needs a unique filename. Rename " + name + " and try again.");
+		}
+		names.add(name);
+	}
+}
 export function useProject() {
 	const brief = ref(""),
 		aspect = ref(studio.exampleAspect),
@@ -22,18 +38,18 @@ export function useProject() {
 	const size = ref("hd"),
 		sound = ref(true),
 		backend = ref("auto");
-	const photos = shallowRef([]),
-		reference = shallowRef(null),
-		manualSettings = shallowRef(null),
+	const photos = shallowRef<Array<Photo>>([]),
+		reference = shallowRef<EditPlan | null>(null),
+		manualSettings = shallowRef<Project["manualSettings"] | null>(null),
 		projectRevision = ref(0),
-		pending = shallowRef(null);
+		pending = shallowRef<Project | null>(null);
 	const loading = ref(false),
 		notice = ref(""),
 		fileError = ref(""),
 		tab = ref("Story");
 	const example = computed(() => !brief.value.trim() && !photos.value.length && !reference.value);
 	const composition = computed(() => ({
-		brief: example.value ? examples[0].brief : brief.value.trim(),
+		brief: example.value ? defaultExample.brief : brief.value.trim(),
 		seconds: seconds.value,
 		look: look.value,
 		aspect: aspect.value,
@@ -41,13 +57,13 @@ export function useProject() {
 		photoCount: photos.value.length,
 		reference: reference.value,
 	}));
-	const project = computed(() => ({
+	const project = computed<Project>(() => ({
 		...composition.value,
 		sound: sound.value,
 		photos: photos.value.map((item) => item.name),
 		...(manualSettings.value && { manualSettings: manualSettings.value }),
 	}));
-	function setReference(edit) {
+	function setReference(edit: EditPlan | null) {
 		if (edit) {
 			// Replacing a reference keeps the original manual settings.
 			if (!manualSettings.value) {
@@ -63,7 +79,7 @@ export function useProject() {
 			aspect.value = edit.aspect;
 			seconds.value = Number(edit.duration.toFixed(2));
 		} else if (manualSettings.value) {
-			if (aspect.value === reference.value.aspect) {
+			if (aspect.value === reference.value?.aspect) {
 				aspect.value = manualSettings.value.aspect;
 			}
 			seconds.value = manualSettings.value.seconds;
@@ -85,7 +101,7 @@ export function useProject() {
 		}
 	}
 	onUnmounted(clearPhotos);
-	function restore(plan, images) {
+	function restore(plan: Project, images: Array<Photo>) {
 		clearPhotos();
 		fileError.value = "";
 		photos.value = images;
@@ -102,13 +118,16 @@ export function useProject() {
 		pending.value = null;
 		projectRevision.value++;
 	}
-	async function restoreSnapshot({ project: plan, files }, progress) {
-		const images = await decodePhotos(projectPhotos(plan.photos, files), (n, count) => {
-			progress("Decoding photo " + n + " of " + count);
-		});
+	async function restoreSnapshot({ project: plan, files }: Snapshot, progress: Progress) {
+		const images = await decodePhotos(
+			projectPhotos(plan.photos, files),
+			(n: number, count: number) => {
+				progress("Decoding photo " + n + " of " + count);
+			},
+		);
 		restore(plan, images);
 	}
-	async function load(task) {
+	async function load(task: () => Promise<void>) {
 		if (loading.value) {
 			return;
 		}
@@ -118,24 +137,25 @@ export function useProject() {
 			await task();
 		} catch (error) {
 			fileError.value =
-				error instanceof SyntaxError ? "Choose a valid Sardine project JSON file." : error.message;
+				error instanceof SyntaxError
+					? "Choose a valid Sardine project JSON file."
+					: errorMessage(error);
 		} finally {
 			loading.value = false;
 			notice.value = "";
 		}
 	}
-	function open(event) {
-		const file = event.target.files[0];
-		event.target.value = "";
+	function open(event: Event) {
+		const [file] = takeFiles(event);
 		if (!file) {
 			return;
 		}
 		void load(async () => {
 			pending.value = null;
 			if (file.size > 128 * 1024) {
-				throw Error("Choose a smaller Sardine project JSON file.");
+				throw new Error("Choose a smaller Sardine project JSON file.");
 			}
-			const plan = readProject(JSON.parse(await file.text()));
+			const plan: Project = readProject(JSON.parse(await file.text()));
 			if (plan.photoCount) {
 				pending.value = plan;
 			} else {
@@ -143,41 +163,45 @@ export function useProject() {
 			}
 		});
 	}
-	function add(files, originals = false) {
+	function add(files: FileList | Array<File> | undefined, originals = false) {
+		if (!files) {
+			return;
+		}
 		const selected = [...files];
 		if (!selected.length) {
 			return;
 		}
 		void load(async () => {
-			if (!originals) {
-				if (photos.value.length + selected.length > studio.maxPhotos) {
-					throw Error("Select up to " + studio.maxPhotos + " photos.");
-				}
-				const names = new Set(photos.value.map((photo) => photo.name));
-				for (const { name } of selected) {
-					if (names.has(name)) {
-						throw Error("Each photo needs a unique filename. Rename " + name + " and try again.");
-					}
-					names.add(name);
-				}
+			const plan = originals ? pending.value : null;
+			if (originals && !plan) {
+				throw new Error("Open a project before selecting originals.");
 			}
-			const input = originals ? projectPhotos(pending.value.photos, selected) : selected;
-			const added = await decodePhotos(input, (n, count) => {
+			if (!plan) {
+				validatePhotos(photos.value, selected);
+			}
+			const input: Array<File> = plan ? projectPhotos(plan.photos, selected) : selected;
+			const added = await decodePhotos(input, (n: number, count: number) => {
 				notice.value = "Loading photo " + n + " of " + count;
 			});
-			if (originals) {
-				restore(pending.value, added);
+			if (plan) {
+				restore(plan, added);
 			} else {
 				photos.value = [...photos.value, ...added];
 			}
 		});
 	}
-	function changePhoto(i, remove) {
+	function changePhoto(i: number, remove = false) {
 		const items = [...photos.value];
+		const item = items[i];
+		if (!item) {
+			return;
+		}
 		if (remove) {
-			items.splice(i, 1)[0].bitmap.close();
-		} else if (i) {
-			[items[i - 1], items[i]] = [items[i], items[i - 1]];
+			items.splice(i, 1);
+			item.bitmap.close();
+		} else if (i > 0) {
+			items.splice(i, 1);
+			items.splice(i - 1, 0, item);
 		}
 		photos.value = items;
 		fileError.value = "";

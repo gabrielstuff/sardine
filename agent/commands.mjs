@@ -157,7 +157,7 @@ export async function run(args) {
 	});
 	if (command === "library") {
 		if (!options.studio || options.local) {
-			throw Error("Specify --studio with your trusted Studio origin.");
+			throw new Error("Specify --studio with your trusted Studio origin.");
 		}
 		const origin = libraryOrigin(options.studio);
 		const connection = cloudConnection();
@@ -181,7 +181,7 @@ export async function run(args) {
 	}
 	if (command === "photo") {
 		if (!path || (options.cloud && options.local)) {
-			throw Error("Provide one photo path and select one target.");
+			throw new Error("Provide one photo path and select one target.");
 		}
 		const data = await readFile(path);
 		if (options.cloud) {

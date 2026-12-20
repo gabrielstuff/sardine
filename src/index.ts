@@ -1,3 +1,4 @@
+import { reportFailure } from "./worker-errors";
 import { exports } from "cloudflare:workers";
 import { InvalidMovie, link, ticks } from "./mp4.ts";
 import type { Asset } from "./mp4.ts";
@@ -155,7 +156,7 @@ export default {
 			if (error instanceof InvalidMovie) {
 				return Response.json({ error: error.message }, { status: error.status });
 			}
-			console.error({ message: "Render failed", error: String(error) });
+			reportFailure("render", 502, error);
 			return Response.json({ error: "Render failed. Retry the request" }, { status: 502 });
 		}
 	},

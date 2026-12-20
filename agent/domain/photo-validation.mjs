@@ -1,3 +1,4 @@
+import { InvalidMedia } from "./invalid-media.mjs";
 import settings from "../../sardine.config.json" with { type: "json" };
 
 const { maxPhotoEdge } = settings.studio;
@@ -5,7 +6,7 @@ const { maxPhotoBytes } = settings.library;
 
 export function checkPhotoSize(width, height) {
 	if (!(width > 0 && height > 0 && width <= maxPhotoEdge && height <= maxPhotoEdge)) {
-		throw new Error("Each photo edge must be between 1 and " + maxPhotoEdge + " pixels");
+		throw new InvalidMedia("Each photo edge must be between 1 and " + maxPhotoEdge + " pixels");
 	}
 }
 
@@ -112,10 +113,10 @@ function webp(view) {
 
 export function validatePhoto(bytes) {
 	if (!ArrayBuffer.isView(bytes) || bytes.BYTES_PER_ELEMENT !== 1) {
-		throw new Error("Provide photo bytes");
+		throw new InvalidMedia("Provide photo bytes");
 	}
 	if (bytes.byteLength > maxPhotoBytes) {
-		throw new Error("Photo exceeds " + maxPhotoBytes + " bytes");
+		throw new InvalidMedia("Photo exceeds " + maxPhotoBytes + " bytes");
 	}
 	if (bytes.byteLength >= 24) {
 		const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -129,5 +130,5 @@ export function validatePhoto(bytes) {
 			return "image/webp";
 		}
 	}
-	throw new Error("Use a valid still JPEG, PNG or WebP photo");
+	throw new InvalidMedia("Use a valid still JPEG, PNG or WebP photo");
 }

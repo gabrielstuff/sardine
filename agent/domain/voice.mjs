@@ -1,3 +1,4 @@
+import { InvalidMedia } from "./invalid-media.mjs";
 import { limits, sampleRate } from "./composition.mjs";
 
 // Accept only PCM. Reject compressed data, URLs and arbitrary file paths.
@@ -5,7 +6,7 @@ export function readVoice(wav) {
 	const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
 	const tag = (offset) => String.fromCharCode(...wav.subarray(offset, offset + 4));
 	if (tag(0) !== "RIFF" || tag(8) !== "WAVE") {
-		throw new Error("Expected a WAV file");
+		throw new InvalidMedia("Expected a WAV file");
 	}
 	let format = false;
 	for (let offset = 12; offset + 8 <= wav.length;) {
@@ -32,5 +33,5 @@ export function readVoice(wav) {
 		}
 		offset = start + length + (length % 2);
 	}
-	throw new Error("Use mono signed 16-bit PCM WAV at " + sampleRate + " Hz");
+	throw new InvalidMedia("Use mono signed 16-bit PCM WAV at " + sampleRate + " Hz");
 }

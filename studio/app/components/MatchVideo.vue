@@ -1,22 +1,25 @@
-<script setup>
+<script setup lang="ts">
+import { takeFiles } from "../utils/file-input";
+import type { EditPlan } from "../types";
+import { errorMessage } from "../utils/errors";
 import { ref, shallowRef, onMounted, onBeforeUnmount } from "vue";
 import { studio } from "@lab/domain/studio.mjs";
 import { mediaURL, parseEdit } from "@lab/domain/edit.mjs";
 import { inspectVideo } from "@lab/browser/inspect-video.mjs";
 
-const emit = defineEmits(["apply", "reading"]);
-const file = ref(null),
+const emit = defineEmits<{ apply: [edit: EditPlan]; reading: [active: boolean] }>();
+const file = ref<HTMLInputElement | null>(null),
 	url = ref(""),
 	reply = ref(""),
 	message = ref(""),
 	social = ref(false);
-const inspection = shallowRef(null);
+const inspection = shallowRef<AbortController | null>(null);
 function clearFeedback() {
 	social.value = false;
 	message.value = "";
 	reply.value = "";
 }
-function apply(edit) {
+function apply(edit: EditPlan) {
 	clearFeedback();
 	emit("apply", edit);
 }
@@ -28,7 +31,10 @@ onBeforeUnmount(() => {
 	window.removeEventListener("pagehide", cancel);
 	cancel();
 });
-async function analyse(source) {
+function selectVideo(event: Event) {
+	void analyse(takeFiles(event)[0]);
+}
+async function analyse(source: File | string | undefined) {
 	if (!source || inspection.value) {
 		return;
 	}
@@ -38,12 +44,12 @@ async function analyse(source) {
 	clearFeedback();
 	message.value = "Reading video…";
 	try {
-		const plan = await inspectVideo(source, controller.signal, (now, total) => {
+		const plan = await inspectVideo(source, controller.signal, (now: number, total: number) => {
 			message.value = "Finding cuts · " + now.toFixed(1) + " of " + total.toFixed(1) + " s";
 		});
 		apply(plan);
 	} catch (error) {
-		message.value = controller.signal.aborted ? "Analysis cancelled." : error.message;
+		message.value = controller.signal.aborted ? "Analysis cancelled." : errorMessage(error);
 		social.value = !controller.signal.aborted && typeof source === "string";
 	} finally {
 		inspection.value = null;
@@ -68,14 +74,14 @@ async function copyBrief() {
 		await navigator.clipboard.writeText(request);
 		message.value = "Paste the request into your agent.";
 	} catch (error) {
-		message.value = error.message;
+		message.value = errorMessage(error);
 	}
 }
 function useReply() {
 	try {
 		apply(parseEdit(JSON.parse(reply.value)));
 	} catch (error) {
-		message.value = error.message;
+		message.value = errorMessage(error);
 	}
 }
 </script>
@@ -96,24 +102,14 @@ function useReply() {
 				@keydown.enter="analyse(url)"
 			/><UButton id="read-url" :disabled="!url" @click="analyse(url)">Analyse</UButton>
 		</div>
-		<input
-			id="video-file"
-			ref="file"
-			type="file"
-			hidden
-			accept="video/*"
-			@change="
-				analyse($event.target.files[0]);
-				$event.target.value = '';
-			"
-		/>
+		<input id="video-file" ref="file" type="file" hidden accept="video/*" @change="selectVideo" />
 		<UButton
 			id="choose-video"
 			icon="i-lucide-file-video"
 			variant="outline"
 			color="neutral"
 			block
-			@click="file.click()"
+			@click="file?.click()"
 			>Choose video</UButton
 		>
 		<p class="hint">

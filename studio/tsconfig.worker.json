@@ -1,0 +1,5 @@
+{
+	"extends": "../tsconfig.json",
+	"include": ["../cloudflare.config.ts", "../.cloudflare/types", "./*.ts"],
+	"exclude": ["./nuxt.config.ts"]
+}

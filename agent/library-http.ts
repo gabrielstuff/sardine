@@ -8,18 +8,27 @@ import {
 	newItemId,
 	permitsShare,
 	validSession,
+	snapshot,
 } from "./domain/library.mjs";
+
+type Entry = ReturnType<typeof snapshot>;
+type ItemFor = (id: string) => {
+	begin(entry: Entry): Promise<boolean | Entry>;
+	fetch(request: Request): Promise<Response>;
+};
+type List = (bucket: R2Bucket, cursor?: string) => ReturnType<typeof listItems>;
 
 const missing = () => new Response("Project unavailable or expired.", { status: 404 });
 
-async function video(bucket, entry, request) {
+async function video(bucket: R2Bucket, entry: Entry, request: Request) {
 	if (!entry.video) {
 		return missing();
 	}
 	const range = request.headers.get("range");
 	const key = fileKey(entry.id, "video");
 	const full = !range && request.method === "GET";
-	const head = full ? await bucket.get(key) : await bucket.head(key);
+	const whole = full ? await bucket.get(key) : null;
+	const head = full ? whole : await bucket.head(key);
 	if (!head) {
 		return missing();
 	}
@@ -55,11 +64,16 @@ async function video(bucket, entry, request) {
 	if (request.method === "HEAD") {
 		return new Response(null, init);
 	}
-	const object = full ? head : await bucket.get(key, { range: { offset, length } });
+	const object = full ? whole : await bucket.get(key, { range: { offset, length } });
 	return object ? new Response(object.body, init) : missing();
 }
 
-export async function libraryRoute(request, bucket, itemFor, list = listItems) {
+export async function libraryRoute(
+	request: Request,
+	bucket: R2Bucket,
+	itemFor: ItemFor,
+	list: List = listItems,
+): Promise<Response> {
 	const url = new URL(request.url);
 	const [, , id, action, ...extra] = url.pathname.split("/");
 	const { method } = request;
@@ -76,16 +90,18 @@ export async function libraryRoute(request, bucket, itemFor, list = listItems) {
 				return new Response("Choose a smaller project.", { status: 413 });
 			}
 			const key = newItemId();
+			let entry;
 			try {
-				const result = await itemFor(key).begin(key, await request.json());
-				if (result === false) {
-					return new Response(
-						"Library storage limit reached. Delete an older snapshot or contact the operator.",
-						{ status: 507 },
-					);
-				}
+				entry = snapshot(key, await request.json());
 			} catch {
 				return new Response("Check the project and its retention period.", { status: 400 });
+			}
+			const result = await itemFor(key).begin(entry);
+			if (result === false) {
+				return new Response(
+					"Library storage limit reached. Delete an older snapshot or contact the operator.",
+					{ status: 507 },
+				);
 			}
 			return Response.json({ id: key }, { status: 201 });
 		}
@@ -112,7 +128,7 @@ export async function libraryRoute(request, bucket, itemFor, list = listItems) {
 		if (object) {
 			// Only the upload validator sets photoType. Older objects need inspection.
 			const type = object.customMetadata?.photoType;
-			if (["image/jpeg", "image/png", "image/webp"].includes(type)) {
+			if (type && ["image/jpeg", "image/png", "image/webp"].includes(type)) {
 				return new Response(request.method === "HEAD" ? null : object.body, {
 					headers: { "content-type": type },
 				});
@@ -126,15 +142,24 @@ export async function libraryRoute(request, bucket, itemFor, list = listItems) {
 	return missing();
 }
 
-export async function libraryRequest(request, env, itemFor) {
+export async function watchRequest(request: Request, bucket: R2Bucket) {
+	const url = new URL(request.url);
+	const [, , id, token, ...extra] = url.pathname.split("/");
+	if (!token || extra.length || !["GET", "HEAD"].includes(request.method)) {
+		return missing();
+	}
+	const entry = await activeItem(bucket, id);
+	return entry && (await permitsShare(entry, token)) ? video(bucket, entry, request) : missing();
+}
+
+export async function libraryRequest(
+	request: Request,
+	env: { MEDIA: R2Bucket; TOKEN: string },
+	itemFor: ItemFor,
+) {
 	const url = new URL(request.url);
 	if (url.pathname.startsWith("/watch/")) {
-		const [, , id, token, ...extra] = url.pathname.split("/");
-		if (!token || extra.length || !["GET", "HEAD"].includes(request.method)) {
-			return missing();
-		}
-		const entry = await activeItem(env.MEDIA, id);
-		return (await permitsShare(entry, token)) ? video(env.MEDIA, entry, request) : missing();
+		return watchRequest(request, env.MEDIA);
 	}
 	const origin = request.headers.get("origin");
 	try {

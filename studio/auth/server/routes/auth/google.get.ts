@@ -1,20 +1,30 @@
 import { defineOAuthGoogleEventHandler, replaceUserSession } from "#imports/server";
 import { sendRedirect } from "nuxt/server";
-import { ownerKey } from "../../../owner.mjs";
+import { ownerKey } from "~~/owner";
+
+function verifiedProfile(value: unknown): value is { sub: string; email: string } {
+	if (!value || typeof value !== "object") {
+		return false;
+	}
+	if (!("sub" in value) || !("email" in value)) {
+		return false;
+	}
+	if (typeof value.sub !== "string" || !value.sub) {
+		return false;
+	}
+	if (typeof value.email !== "string" || !value.email) {
+		return false;
+	}
+	return "email_verified" in value && value.email_verified === true;
+}
 
 export default defineOAuthGoogleEventHandler({
 	config: {
 		scope: ["openid", "email"],
 		authorizationParams: { prompt: "select_account" },
 	},
-	async onSuccess(event, { user }) {
-		if (
-			typeof user.sub !== "string" ||
-			!user.sub ||
-			user.email_verified !== true ||
-			typeof user.email !== "string" ||
-			!user.email
-		) {
+	async onSuccess(event, { user }: { user: unknown }) {
+		if (!verifiedProfile(user)) {
 			return sendRedirect(event, "/?library&login=failed");
 		}
 		await replaceUserSession(event, {

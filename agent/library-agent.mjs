@@ -23,7 +23,7 @@ export function projectFromAlbum(movie) {
 		}),
 	);
 	if (!ids || !aspect || source.fps !== fps) {
-		throw Error("Use a Studio photo album with standard dimensions and frame rate.");
+		throw new Error("Use a Studio photo album with standard dimensions and frame rate.");
 	}
 	const first = source.shots[0].studio;
 	const sequence = timeline(source);
@@ -61,7 +61,7 @@ export function projectFromAlbum(movie) {
 		},
 	});
 	if (JSON.stringify(studioMovie(timed)) !== original) {
-		throw Error(
+		throw new Error(
 			"Studio cannot preserve these edits. Use the original Studio shots and music, or mute the album.",
 		);
 	}
@@ -74,7 +74,7 @@ export function agentLibrary(bucket, store, itemFor) {
 		async import(id) {
 			const entry = await activeItem(bucket, id);
 			if (!entry) {
-				throw Error("Library project unavailable or expired.");
+				throw new Error("Library project unavailable or expired.");
 			}
 			const project = readProject(entry.project);
 			const recipe = studioMovie(project);
@@ -92,7 +92,7 @@ export function agentLibrary(bucket, store, itemFor) {
 		async save({ id, name, days }) {
 			const movie = await getMovie(store, id);
 			if (!movie.photoIds || !(await store.has(await finalPath(id)))) {
-				throw Error("Render this Studio photo album first.");
+				throw new Error("Render this Studio photo album first.");
 			}
 			const project = projectFromAlbum(movie);
 			const key = newItemId();

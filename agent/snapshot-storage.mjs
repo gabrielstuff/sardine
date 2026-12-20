@@ -6,24 +6,26 @@ import {
 	fileKey,
 	itemKey,
 	issueShare,
-	snapshot,
 	summary,
 	uploadLifetime,
 } from "./domain/library.mjs";
 
+const invalidUpload = new Error("Check all photos and the MP4 before saving.");
 const missing = () => new Response("Project unavailable or expired.", { status: 404 });
 
 // Each snapshot has one writer and one cleanup alarm. An interrupted upload
 // stays invisible and expires before it can become a permanent orphan.
+/** @extends {DurableObject<{MEDIA:R2Bucket,ACCOUNTS?:D1Database}>} */
 export class SnapshotStorage extends DurableObject {
 	busy = false;
 
-	async begin(id, data) {
-		const entry = snapshot(id, data);
+	/** @param {ReturnType<typeof import("./domain/library.mjs").snapshot>} entry */
+	async begin(entry) {
+		const { id } = entry;
 		const deadline = Date.now() + uploadLifetime;
 		await this.ctx.storage.transaction(async (storage) => {
 			if (await storage.get("id")) {
-				throw Error("Snapshot already exists.");
+				throw new Error("Snapshot already exists.");
 			}
 			await storage.put({ id, pending: entry, deadline });
 			await storage.setAlarm(deadline);
@@ -36,7 +38,7 @@ export class SnapshotStorage extends DurableObject {
 		const { id, project } = entry;
 		for (let i = 0; i < project.photoCount; i++) {
 			if (!(await bucket.head(fileKey(id, String(i))))) {
-				throw Error("Missing photo.");
+				throw invalidUpload;
 			}
 		}
 		if (entry.video) {
@@ -45,7 +47,7 @@ export class SnapshotStorage extends DurableObject {
 				!header ||
 				new TextDecoder().decode((await header.arrayBuffer()).slice(4, 8)) !== "ftyp"
 			) {
-				throw Error("Missing or invalid MP4.");
+				throw invalidUpload;
 			}
 		}
 		// Freeze uploads and schedule recovery before making the snapshot visible.
@@ -172,13 +174,16 @@ export class SnapshotStorage extends DurableObject {
 			}
 			try {
 				return Response.json(await this.commit(entry));
-			} catch {
+			} catch (error) {
+				if (error === invalidUpload) {
+					return new Response(invalidUpload.message, { status: 400 });
+				}
 				if (await storage.get("committing")) {
 					return new Response("Save queued for retry. Refresh the library in one minute.", {
 						status: 503,
 					});
 				}
-				return new Response("Check all photos and the MP4 before saving.", { status: 400 });
+				throw error;
 			}
 		}
 		if (!entry || method !== "PUT") {

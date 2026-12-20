@@ -18,10 +18,10 @@ export function studioTarget(args) {
 	});
 	const { name = deployment.publicLabWorker, profile, publish, "update-url": updateURL } = values;
 	if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(name)) {
-		throw Error("Choose a Worker name with lowercase letters, digits or hyphens.");
+		throw new Error("Choose a Worker name with lowercase letters, digits or hyphens.");
 	}
 	if (publish && (!profile?.trim() || !values.name)) {
-		throw Error("Publishing requires --profile and --name. Use a named Cloudflare profile.");
+		throw new Error("Publishing requires --profile and --name. Use a named Cloudflare profile.");
 	}
 	return { name, profile, publish, updateURL };
 }
@@ -32,7 +32,7 @@ export function checkStudioTarget({ name, updateURL }, workers) {
 	}
 	const route = existing?.subdomain;
 	if (!route?.enabled || !updateURL || route.url !== updateURL) {
-		throw Error(
+		throw new Error(
 			"Choose an unused name. To replace your Studio, pass its exact workers.dev origin with --update-url.",
 		);
 	}
@@ -55,7 +55,7 @@ function run(args) {
 			readFileSync(join(cwd, ".cloudflare/output/v1/workers/default/worker.config.json")),
 		);
 		if (config.name !== name) {
-			throw Error("Unexpected Worker name. No changes were made.");
+			throw new Error("Unexpected Worker name. No changes were made.");
 		}
 		if (!publish) {
 			process.stdout.write(
@@ -71,7 +71,7 @@ function run(args) {
 		deploy("--prebuilt");
 		const route = inventory().find((item) => item.name === name)?.subdomain;
 		if (!route?.enabled) {
-			throw Error("Deployment finished. Check the workers.dev route in Cloudflare.");
+			throw new Error("Deployment finished. Check the workers.dev route in Cloudflare.");
 		}
 		process.stdout.write("Open Studio at " + route.url + "\n");
 	} finally {

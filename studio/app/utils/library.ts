@@ -1,3 +1,6 @@
+import type { Photo, Progress, Project, Snapshot } from "../types";
+import { responses } from "./library-responses";
+import type { Account } from "./library-responses";
 import {
 	accountItems,
 	googleLogout,
@@ -7,28 +10,41 @@ import {
 } from "@lab/domain/library.mjs";
 import { readProject } from "@lab/domain/project.mjs";
 
+interface SaveOptions {
+	name: string;
+	days: number;
+	project: Project;
+	photos: Array<Photo>;
+	videoUrl?: string;
+}
+export type LibraryClient = ReturnType<typeof libraryClient>;
+
 export { librarySettings };
 
 // Upload only the decoded Studio pixels. Keep the original file and EXIF local.
-async function photoBlob(bitmap) {
+async function photoBlob(bitmap: ImageBitmap) {
 	const canvas = document.createElement("canvas");
 	canvas.width = bitmap.width;
 	canvas.height = bitmap.height;
-	canvas.getContext("2d").drawImage(bitmap, 0, 0);
+	const context = canvas.getContext("2d");
+	if (!context) {
+		throw new Error("Cannot prepare the photo. Retry.");
+	}
+	context.drawImage(bitmap, 0, 0);
 	for (const quality of [0.94, 0.82, 0.68]) {
-		const blob = await new Promise((resolve) => {
+		const blob = await new Promise<Blob | null>((resolve) => {
 			canvas.toBlob(resolve, "image/webp", quality);
 		});
 		if (blob && blob.size <= librarySettings.maxPhotoBytes) {
 			return blob;
 		}
 	}
-	throw Error("Use a smaller photo for this snapshot.");
+	throw new Error("Use a smaller photo for this snapshot.");
 }
 
 export const signInRequired = new Error("Sign in to access the library.");
 
-export function connectSignedLibrary(personal) {
+export function connectSignedLibrary(personal: boolean) {
 	return libraryClient(window.location.origin, personal ? accountItems : accessItems);
 }
 export async function signOut() {
@@ -39,24 +55,26 @@ export async function signOut() {
 		credentials: "same-origin",
 	});
 	if (!response.ok) {
-		throw Error("Could not sign out. Retry.");
+		throw new Error("Could not sign out. Retry.");
 	}
 }
 
-export function connectLibrary(code) {
+export function connectLibrary(code: string) {
 	const parts = /^(\S+) (studio\.\d{13}\.[A-Za-z0-9+/]{43}=)$/.exec(code.trim());
-	if (!parts) {
-		throw Error("Paste the complete Studio code from the Sardine CLI.");
+	if (!parts?.[1] || !parts[2]) {
+		throw new Error("Paste the complete Studio code from the Sardine CLI.");
 	}
 	const origin = libraryOrigin(parts[1]);
 	return libraryClient(origin, origin + "/library", parts[2]);
 }
 
-function libraryClient(origin, base, token) {
+function libraryClient(origin: string, base: string, token?: string) {
 	const access = !token;
-	let account;
-	const headers = access ? { "X-Sardine-Library": "1" } : { Authorization: "Bearer " + token };
-	async function request(path, method = "GET", body) {
+	let account: Account | undefined;
+	const headers: Record<string, string> = access
+		? { "X-Sardine-Library": "1" }
+		: { Authorization: "Bearer " + token };
+	async function request(path: string, method = "GET", body?: BodyInit) {
 		const response = await fetch(base + path, {
 			method,
 			body,
@@ -66,17 +84,29 @@ function libraryClient(origin, base, token) {
 			headers,
 			signal: AbortSignal.timeout(120_000),
 		});
-		if (access && (response.type === "opaqueredirect" || [401, 403].includes(response.status))) {
+		const unauthorized = response.type === "opaqueredirect" || [401, 403].includes(response.status);
+		if (access && unauthorized) {
 			throw signInRequired;
 		}
 		if (!response.ok) {
 			const message = await response.text();
-			throw Error(message.slice(0, 180) || "Library error " + response.status);
+			throw new Error(message.slice(0, 180) || "Library error " + response.status);
 		}
 		return response;
 	}
-	const json = async (...args) => (await request(...args)).json();
-	const remove = async (id) => {
+	async function json<T>(
+		schema: { safeParse(input: unknown): { success: true; data: T } | { success: false } },
+		...args: Parameters<typeof request>
+	) {
+		const response = await request(...args);
+		const value: unknown = await response.json();
+		const result = schema.safeParse(value);
+		if (!result.success) {
+			throw new Error("Invalid library response. Refresh Studio and retry.");
+		}
+		return result.data;
+	}
+	const remove = async (id: string) => {
 		await request("/" + id, "DELETE");
 	};
 	return {
@@ -85,8 +115,11 @@ function libraryClient(origin, base, token) {
 		get email() {
 			return account?.email;
 		},
-		async list(cursor) {
-			const page = await json(cursor ? "?cursor=" + encodeURIComponent(cursor) : "");
+		async list(cursor?: string) {
+			const page = await json(
+				responses.page,
+				cursor ? "?cursor=" + encodeURIComponent(cursor) : "",
+			);
 			if (base === accountItems) {
 				if (!page.account?.login) {
 					throw signInRequired;
@@ -97,16 +130,17 @@ function libraryClient(origin, base, token) {
 			return page;
 		},
 		remove,
-		async save({ name, days, project, photos, videoUrl }, progress) {
+		async save({ name, days, project, photos, videoUrl }: SaveOptions, progress: Progress) {
 			const video = videoUrl ? await (await fetch(videoUrl)).blob() : null;
 			if (video && video.size > librarySettings.maxVideoBytes) {
-				throw Error(
+				throw new Error(
 					"This MP4 exceeds " +
 						librarySettings.maxVideoBytes / 1e6 +
 						" MB. Select Edit to save the project without video.",
 				);
 			}
 			const { id } = await json(
+				responses.reservation,
 				"",
 				"POST",
 				JSON.stringify({ name, days, project, video: Boolean(video) }),
@@ -125,10 +159,10 @@ function libraryClient(origin, base, token) {
 				await remove(id).catch(() => {});
 				throw error;
 			}
-			return json("/" + id + "/commit", "POST");
+			return json(responses.item, "/" + id + "/commit", "POST");
 		},
-		async open(id, progress) {
-			const project = readProject((await json("/" + id)).project);
+		async open(id: string, progress: Progress): Promise<Snapshot> {
+			const project: Project = readProject((await json(responses.snapshot, "/" + id)).project);
 			const files = [];
 			for (const [index, name] of project.photos.entries()) {
 				progress("Loading photo " + (index + 1) + " of " + project.photoCount + "…");
@@ -137,11 +171,11 @@ function libraryClient(origin, base, token) {
 			}
 			return { project, files };
 		},
-		async video(id) {
+		async video(id: string) {
 			return (await request("/" + id + "/video")).blob();
 		},
-		share: (id) => json("/" + id + "/share", "POST"),
-		async revoke(id) {
+		share: (id: string) => json(responses.share, "/" + id + "/share", "POST"),
+		async revoke(id: string) {
 			await request("/" + id + "/share", "DELETE");
 		},
 	};

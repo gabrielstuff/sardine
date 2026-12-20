@@ -1,11 +1,11 @@
-<script setup>
+<script setup lang="ts">
 import { ref, shallowRef, computed, onMounted, onBeforeUnmount, watch } from "vue";
-import { useRuntimeConfig } from "#app";
-import { useFilm, filmstrip } from "../composables/useFilm.js";
-import { useProject, examples, photoTypes } from "../composables/useProject.js";
+import { takeFiles } from "../utils/file-input";
+import { useStudioLocation } from "../composables/useStudioLocation";
+import { useFilm, filmstrip } from "../composables/useFilm";
+import { useProject, examples, photoTypes } from "../composables/useProject";
 import { studio, fps, dimensions, draftFilm } from "@lab/domain/studio.mjs";
-const { source, accountOrigin } = useRuntimeConfig().public;
-const accountsEnabled = accountOrigin === window.location.origin;
+const { source, accountsEnabled, query } = useStudioLocation();
 const {
 	project,
 	composition,
@@ -52,11 +52,11 @@ const {
 	render,
 	cancel,
 } = useFilm({ project, composition, photos, backend });
-const projectInput = ref(null),
-	originals = ref(null),
-	photoInput = ref(null);
+const projectInput = ref<HTMLInputElement | null>(null),
+	originals = ref<HTMLInputElement | null>(null),
+	photoInput = ref<HTMLInputElement | null>(null);
 const reading = ref(false),
-	libraryOpen = ref(new URLSearchParams(window.location.search).has("library")),
+	libraryOpen = ref(query.has("library")),
 	expanded = ref(false),
 	dragging = ref(false);
 const busy = computed(() => loading.value || reading.value || encoding.value);
@@ -64,42 +64,41 @@ const tabs = [
 	["Story", "i-lucide-align-left"],
 	["Photos", "i-lucide-images"],
 	["Reference", "i-lucide-link-2"],
-];
-const labels = {
+] as const;
+const labels: Record<string, string> = {
 	auto: "Auto",
 	cinema: "Cinema",
 	collage: "Photo collage",
 	type: "Moving type",
 	pixel: "8-bit",
 };
-const presets = shallowRef([]);
+const presets = shallowRef<Array<(typeof examples)[number] & { src: string }>>([]);
 const sceneIndex = computed(() => scenes.value.findIndex((s) => frame.value < s.start + s.length));
-function jump(step) {
+function jump(step: number) {
 	const scene = scenes.value[sceneIndex.value + step];
 	seek(scene ? scene.sample : step < 0 ? 0 : frames.value - 1);
 }
-function displaySize(uhd) {
+function displaySize(uhd: boolean) {
 	const { width, height } = dimensions(aspect.value, uhd);
 	return (Math.max(width, height) === 3840 ? "4K · " : "") + width + " × " + height;
 }
-function timecode(index) {
+function timecode(index: number) {
 	return [Math.floor(index / fps / 60), Math.floor(index / fps) % 60, index % fps]
 		.map((value) => String(value).padStart(2, "0"))
 		.join(":");
 }
-function keyboard(event) {
+function keyboard(event: KeyboardEvent) {
 	if (libraryOpen.value) {
 		return;
 	}
 	if (event.key === "Escape") {
 		expanded.value = false;
 	}
-	if (
-		busy.value ||
-		result.value ||
-		!movie.value ||
-		event.target.closest("input,textarea,select,button,a,video,[contenteditable]")
-	) {
+	const editing = !busy.value && !result.value;
+	if (!editing || !movie.value) {
+		return;
+	}
+	if (document.activeElement?.closest("input,textarea,select,button,a,video,[contenteditable]")) {
 		return;
 	}
 	if (event.code === "Space") {
@@ -113,11 +112,10 @@ function keyboard(event) {
 		seek(frame.value + 1);
 	}
 }
-function addSelected(event, restore = false) {
-	add(event.target.files, restore);
-	event.target.value = "";
+function addSelected(event: Event, restore = false) {
+	add(takeFiles(event), restore);
 }
-function startReading(value) {
+function startReading(value: boolean) {
 	reading.value = value;
 	if (value) {
 		pause();
@@ -128,8 +126,8 @@ onMounted(async () => {
 	await document.fonts.ready;
 	presets.value = examples.map((item) => {
 		const sample = draftFilm({ ...item, aspect: studio.exampleAspect });
-		const [{ src }] = filmstrip({ ...sample, shots: sample.shots.slice(0, 1) }, []);
-		return { ...item, src };
+		const [first] = filmstrip({ ...sample, shots: sample.shots.slice(0, 1) }, []);
+		return { ...item, src: first?.src ?? "" };
 	});
 });
 onBeforeUnmount(() => window.removeEventListener("keydown", keyboard));
@@ -171,8 +169,7 @@ watch(
 				/></a>
 				<LibraryPanel
 					v-model:open="libraryOpen"
-					:keep-editor="!example || !!result || !!pending"
-					:disabled="busy"
+					:editor="busy ? 'busy' : example && !result && !pending ? 'empty' : 'editing'"
 					:title="movie?.title"
 					:project="project"
 					:photos="photos"
@@ -184,7 +181,7 @@ watch(
 					text="Open project"
 					icon="i-lucide-folder-open"
 					:disabled="busy"
-					@click="projectInput.click()"
+					@click="projectInput?.click()"
 				/>
 				<ToolButton
 					id="save-project"
@@ -234,7 +231,7 @@ watch(
 					@change="addSelected($event, true)"
 				/>
 				<div class="line">
-					<UButton :disabled="busy" @click="originals.click()">Select photos</UButton
+					<UButton :disabled="busy" @click="originals?.click()">Select photos</UButton
 					><UButton
 						color="neutral"
 						variant="ghost"
@@ -308,12 +305,12 @@ watch(
 					<button
 						id="add-photos"
 						:class="{ dragging }"
-						@click="photoInput.click()"
+						@click="photoInput?.click()"
 						@dragover.prevent="dragging = true"
 						@dragleave="dragging = false"
 						@drop.prevent="
 							dragging = false;
-							!busy && add($event.dataTransfer.files);
+							!busy && add($event.dataTransfer?.files);
 						"
 					>
 						<UIcon name="i-lucide-image-plus" />Add or drop photos
@@ -392,7 +389,7 @@ watch(
 							</option></select
 						><UIcon name="i-lucide-chevron-down" /></span
 				></label>
-				<label v-if="movie?.shots[0].studio.style === 'pixel'" class="wide"
+				<label v-if="movie?.shots[0]?.studio.style === 'pixel'" class="wide"
 					>Pixel filter<span class="control"
 						><select id="backend" v-model="backend">
 							<option value="auto">Auto · GPU if available</option>
@@ -450,7 +447,7 @@ watch(
 					controls
 					playsinline
 					aria-label="Finished film"
-					@timeupdate="frame = Math.min(frames - 1, Math.round($event.target.currentTime * fps))"
+					@timeupdate="frame = Math.min(frames - 1, Math.round((player?.currentTime ?? 0) * fps))"
 				/>
 			</div>
 			<div v-if="status" id="state" role="status">

@@ -17,12 +17,12 @@ export const archiveName = "sardine-studio.zip";
 export function bundleFiles(directory) {
 	const entries = readdirSync(join(directory, "_nuxt"), { withFileTypes: true });
 	if (!entries.some((entry) => entry.name.endsWith(".js"))) {
-		throw Error("Missing Nuxt client");
+		throw new Error("Missing Nuxt client");
 	}
 	return entries
 		.map((entry) => {
 			if (!entry.isFile() || !/^[\w-][\w.-]*\.(js|woff2|css)$/.test(entry.name)) {
-				throw Error("Unexpected client asset: " + entry.name);
+				throw new Error("Unexpected client asset: " + entry.name);
 			}
 			return "_nuxt/" + entry.name;
 		})
@@ -36,7 +36,7 @@ export function siteFiles(directory) {
 			: !file.isFile() || ![...required, archiveName].includes(file.name),
 	);
 	if (extras.length) {
-		throw Error("Unexpected public files: " + extras.map((file) => file.name).join(", "));
+		throw new Error("Unexpected public files: " + extras.map((file) => file.name).join(", "));
 	}
 	return [...required, ...bundleFiles(directory)];
 }

@@ -14,7 +14,12 @@ export function newItemId() {
 	return String(9_999_999_999_999 - Date.now()).padStart(13, "0") + "-" + crypto.randomUUID();
 }
 
-export function snapshot(id, { name, project, video, days }, now = Date.now()) {
+/** @param {string} id
+ * @param {unknown} input
+ * @returns {{id:string,name:string,video:boolean,project:import("../../lab/domain/project-types").Project,createdAt:number,expiresAt:number,share?:{digest:string,expiresAt:number}}}
+ */
+export function snapshot(id, input, now = Date.now()) {
+	const { name, project, video, days } = input ?? {};
 	if (
 		!itemPattern.test(id) ||
 		typeof name !== "string" ||
@@ -25,11 +30,11 @@ export function snapshot(id, { name, project, video, days }, now = Date.now()) {
 		days < 1 ||
 		days > librarySettings.maxDays
 	) {
-		throw Error("Check the project name and retention period.");
+		throw new Error("Check the project name and retention period.");
 	}
 	const plan = readProject(project);
 	if (new Set(plan.photos).size !== plan.photos.length) {
-		throw Error("Use unique photo names.");
+		throw new Error("Use unique photo names.");
 	}
 	return {
 		id,
@@ -41,6 +46,7 @@ export function snapshot(id, { name, project, video, days }, now = Date.now()) {
 	};
 }
 
+/** @param {ReturnType<typeof snapshot>} entry */
 export function summary(entry) {
 	const { id, name, createdAt, expiresAt, video, project, share } = entry;
 	return {
@@ -56,6 +62,7 @@ export function summary(entry) {
 	};
 }
 
+/** @returns {Promise<ReturnType<typeof snapshot> | null>} */
 export async function activeItem(bucket, id) {
 	if (!itemPattern.test(id)) {
 		return null;
@@ -109,7 +116,7 @@ async function sessionContext(secret, host, origin, expiry) {
 
 export async function issueSession(secret, host, studio, now = Date.now()) {
 	if (!secret) {
-		throw Error("Configure the agent token.");
+		throw new Error("Configure the agent token.");
 	}
 	const expiresAt = now + librarySettings.sessionMinutes * minute;
 	const { key, data } = await sessionContext(secret, host, libraryOrigin(studio), expiresAt);

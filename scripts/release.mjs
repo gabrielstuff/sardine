@@ -95,7 +95,7 @@ function release(args) {
 			!secrets.NUXT_OAUTH_GOOGLE_CLIENT_ID ||
 			!secrets.NUXT_OAUTH_GOOGLE_CLIENT_SECRET
 		) {
-			throw Error("Check the Studio secrets file.");
+			throw new Error("Check the Studio secrets file.");
 		}
 	}
 	const cli = resolve("node_modules/.bin/cf");

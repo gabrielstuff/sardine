@@ -123,11 +123,11 @@ async function burn(source, block, cues) {
 		}
 		await decoder.flush();
 		if (failure) {
-			throw failure;
+			throw new Error("Video encoding failed", { cause: failure });
 		}
 		await encoder.flush();
 		if (failure) {
-			throw failure;
+			throw new Error("Video encoding failed", { cause: failure });
 		}
 		if (chunks.length !== 60 || !description) {
 			throw new Error("Incomplete AVC output");

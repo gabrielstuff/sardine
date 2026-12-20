@@ -14,7 +14,7 @@ import {
 	uploadLifetime,
 	validSession,
 } from "../domain/library.mjs";
-import { libraryRequest } from "../library-http.mjs";
+import { libraryRequest, libraryRoute } from "../library-http.ts";
 import { LibraryItem } from "../library-item.mjs";
 import { createCanvas } from "../engine/canvas.mjs";
 
@@ -187,6 +187,32 @@ async function library(input = data) {
 	return { id, path: "/library/" + id, request, publicRead, item, state, media: env.MEDIA };
 }
 
+it("rejects invalid input without hiding reservation failures", async () => {
+	const begin = vi.fn().mockRejectedValue(new Error("storage unavailable"));
+	const submit = (body) =>
+		libraryRoute(
+			new Request(host + "/library", {
+				method: "POST",
+				headers: { "content-length": String(Buffer.byteLength(body)) },
+				body,
+			}),
+			bucket(),
+			() => ({ begin }),
+		);
+	expect((await submit("{")).status).toBe(400);
+	expect((await submit(JSON.stringify({ ...data, days: 0 }))).status).toBe(400);
+	expect(begin).not.toHaveBeenCalled();
+	await expect(submit(JSON.stringify(data))).rejects.toThrow("storage unavailable");
+	begin.mockResolvedValueOnce(false);
+	expect((await submit(JSON.stringify(data))).status).toBe(507);
+});
+
+it("propagates storage errors before the commit starts", async () => {
+	const { media, request, path } = await library();
+	media.get = vi.fn().mockRejectedValue(new Error("read failed"));
+	await expect(request(path + "/commit", "POST")).rejects.toThrow("read failed");
+});
+
 it("keeps projects private, hides unfinished uploads and deletes committed media", async () => {
 	const { request, path, publicRead, media, id } = await library();
 	expect((await publicRead("/library")).status).toBe(404);
@@ -286,7 +312,7 @@ it("cleans up abandoned uploads without deleting unrelated objects", async () =>
 it("freezes uploads and resumes a failed index write without duplicating the snapshot", async () => {
 	const { id, path, item, media, request, state } = await library();
 	await request(path + "/video", "PUT", video);
-	vi.spyOn(media, "put").mockRejectedValueOnce(Error("Index unavailable"));
+	vi.spyOn(media, "put").mockRejectedValueOnce(new Error("Index unavailable"));
 	expect((await request(path + "/commit", "POST")).status).toBe(503);
 	expect(state.get("alarm")).toBe(Date.now() + 60_000);
 	expect((await request(path + "/video", "PUT", "replacement")).status).toBe(404);
@@ -310,7 +336,7 @@ it("retries manual deletion after removing the index but failing to delete files
 	const remove = media.delete.bind(media);
 	vi.spyOn(media, "delete")
 		.mockImplementationOnce(remove)
-		.mockRejectedValueOnce(Error("File deletion unavailable"));
+		.mockRejectedValueOnce(new Error("File deletion unavailable"));
 	expect((await request(path, "DELETE")).status).toBe(503);
 	expect(state.get("alarm")).toBe(Date.now() + 60_000);
 	expect((await publicRead(url)).status).toBe(404);
@@ -333,7 +359,7 @@ it("expires shared video before cleanup and reschedules a failed purge", async (
 	expect(await activeItem(media, id)).toBeTruthy();
 	vi.setSystemTime(entry.expiresAt);
 	expect(await activeItem(media, id)).toBeNull();
-	vi.spyOn(media, "delete").mockRejectedValueOnce(Error("R2 unavailable"));
+	vi.spyOn(media, "delete").mockRejectedValueOnce(new Error("R2 unavailable"));
 	await expect(item.alarm()).rejects.toThrow(/R2 unavailable/);
 	expect(state.get("alarm")).toBeGreaterThan(Date.now());
 	vi.setSystemTime(state.get("alarm"));

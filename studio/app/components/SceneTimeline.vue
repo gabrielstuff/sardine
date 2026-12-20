@@ -1,15 +1,22 @@
-<script setup>
+<script setup lang="ts">
+import { isInput } from "../utils/file-input";
+import type { Scene } from "../composables/useFilm";
 import { computed, ref, watchEffect } from "vue";
 import { fps } from "@lab/domain/studio.mjs";
-const props = defineProps({
-	scenes: Array,
-	frame: Number,
-	frames: Number,
-	score: Float32Array,
-	busy: Boolean,
-});
-const emit = defineEmits(["seek"]);
-const waveform = ref(null);
+const props = defineProps<{
+	scenes: Array<Scene>;
+	frame: number;
+	frames: number;
+	score: Float32Array | null;
+	busy: boolean;
+}>();
+const emit = defineEmits<{ seek: [frame: number] }>();
+function seek(event: Event) {
+	if (isInput(event.target)) {
+		emit("seek", event.target.valueAsNumber);
+	}
+}
+const waveform = ref<HTMLCanvasElement | null>(null);
 const ticks = computed(() => {
 	const seconds = props.frames / fps;
 	const step = seconds > 18 ? 5 : seconds > 7 ? 2 : seconds > 3 ? 1 : 0.5;
@@ -22,6 +29,9 @@ watchEffect(
 			return;
 		}
 		const ctx = canvas.getContext("2d");
+		if (!ctx) {
+			return;
+		}
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		ctx.fillStyle = "#75c5b6";
 		const chunk = props.score.length / canvas.width;
@@ -56,7 +66,7 @@ watchEffect(
 					:value="frame"
 					:disabled="busy"
 					aria-label="Preview frame"
-					@input="emit('seek', $event.target.valueAsNumber)"
+					@input="seek"
 				/>
 			</div>
 			<div id="sequence">

@@ -406,7 +406,7 @@ export function compose(input) {
 			throw new Error("Use one portrait layout in its own 9:16 shot without a caption");
 		}
 		if (shot.studio && (portrait || shot.scene || shot.caption)) {
-			throw Error("Use one Studio layout in its own shot.");
+			throw new Error("Use one Studio layout in its own shot.");
 		}
 		if (shot.rotary) {
 			validateRotary(shot.rotary, shot.seconds);

@@ -18,11 +18,14 @@
 		"deploy": "npm run studio:deploy --",
 		"importer:deploy": "npm run importer:build && cd renderer && cf deploy --prebuilt",
 		"release": "node scripts/release.mjs",
-		"check": "(cd renderer && cf workers types) && (cd lab && cf workers types) && (cd agent && cf workers types) && vp check && tsc -p lab/tsconfig.json --noEmit",
+		"types:prepare": "cf workers types && (cd renderer && cf workers types) && (cd lab && cf workers types) && (cd agent && cf workers types) && nuxt prepare studio && nuxt prepare studio/auth",
+		"check": "npm run typecheck && vp check --deny-warnings && npm run harness",
+		"lint": "npm run types:prepare && vp lint --deny-warnings && npm run harness",
+		"harness": "node quality/harness.mjs",
 		"format": "vp fmt",
 		"test": "npm run test:lab && vp test",
 		"test:lab": "vp test --mode lab --run",
-		"typecheck": "(cd renderer && cf workers types) && vp check --no-fmt --no-lint",
+		"typecheck": "npm run types:prepare && tsc --noEmit && tsc -p lab --noEmit && tsc -p agent --noEmit && tsc -p studio/tsconfig.worker.json --noEmit && tsc -p studio/.nuxt/tsconfig.node.json --noEmit && tsc -p studio/auth/.nuxt/tsconfig.node.json --noEmit && tsc -p studio/auth/tsconfig.server.json --noEmit && npm --prefix quality run check:vue",
 		"lab": "vp build --mode lab",
 		"studio:deploy": "node scripts/deploy-studio.mjs",
 		"studio:check-build": "npm run lab && cf build && node scripts/verify-studio.mjs && node scripts/test-studio-worker.mjs && cf deploy --prebuilt --dry-run",
@@ -47,6 +50,7 @@
 		"@modelcontextprotocol/sdk": "1.32.3",
 		"@napi-rs/canvas": "1.2.1",
 		"dejavu-fonts-ttf": "2.37.3",
+		"evlog": "2.41.0",
 		"jose": "6.3.1",
 		"zod": "4.6.7"
 	},
@@ -55,10 +59,12 @@
 		"@cloudflare/test-server": "0.3.0",
 		"@cloudflare/vite-plugin": "^2.0.0",
 		"@cloudflare/vitest-plugin": "^1.8.3",
+		"@sardine/quality": "file:quality",
 		"@sardine/studio": "file:studio",
 		"cf": "^1.2.0",
 		"fflate": "0.8.4",
 		"mediabunny": "1.66.8",
+		"nitro": "^3.0.261211-rc",
 		"playwright-core": "1.66.1",
 		"typescript": "^7.0.2",
 		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
@@ -66,8 +72,17 @@
 		"vitest": "5.1.2"
 	},
 	"overrides": {
+		"evlog": {
+			"nitro": "$nitro"
+		},
+		"ts-api-utils": {
+			"typescript": "6.0.3"
+		},
 		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
-		"vitest": "5.1.2"
+		"vitest": "5.1.2",
+		"vue-tsc": {
+			"typescript": "6.0.3"
+		}
 	},
 	"engines": {
 		"node": "^22.19.0 || ^24.11.0 || >=26.0.0"

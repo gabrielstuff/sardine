@@ -15,7 +15,7 @@ export function accountBuild(
 		!label.test(subdomain) ||
 		!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(database)
 	) {
-		throw Error("Set the D1 database ID and Workers subdomain for Google sign-in.");
+		throw new Error("Set the D1 database ID and Workers subdomain for Google sign-in.");
 	}
 	const studio = studioOrigin(subdomain);
 	return { database: String(database), studio, redirect: studio + "/auth/google" };
@@ -34,11 +34,14 @@ export function accessBuild(
 	if (
 		!team ||
 		!label.test(team) ||
+		!audience ||
 		!/^[a-f0-9]{64}$/.test(audience) ||
 		!subdomain ||
 		!label.test(subdomain)
 	) {
-		throw Error("Set the Access team name, application audience and Workers subdomain together.");
+		throw new Error(
+			"Set the Access team name, application audience and Workers subdomain together.",
+		);
 	}
 	const host = (name) => "https://" + name + "." + subdomain + ".workers.dev";
 	return {

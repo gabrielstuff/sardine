@@ -46,6 +46,11 @@ export default defineConfig(({ mode }) => ({
 		env: workersLint.env,
 		ignorePatterns: workersLint.ignorePatterns,
 		options: { typeAware: true, typeCheck: true },
+		rules: {
+			"unicorn/throw-new-error": "error",
+			"no-throw-literal": "error",
+			"typescript/only-throw-error": "error",
+		},
 		overrides: [
 			{
 				files: ["studio/**/*.vue"],
@@ -56,13 +61,6 @@ export default defineConfig(({ mode }) => ({
 				// cf only reads the entrypoint's path and doesn't load the module.
 				files: ["cloudflare.config.ts"],
 				rules: { "import/no-namespace": "off" },
-			},
-			{
-				// Workers Logs captures console output from the Worker.
-				files: ["src/**"],
-				rules: {
-					"no-console": ["error", { allow: ["log", "warn", "error"] }],
-				},
 			},
 		],
 	},

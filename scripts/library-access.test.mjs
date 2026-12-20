@@ -1,7 +1,8 @@
+import { log } from "evlog";
 import { generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { accessBuild } from "./library-access.mjs";
-import { libraryGateway } from "../studio/library-worker.mjs";
+import { libraryGateway } from "../studio/library-worker.ts";
 import { accessItems, accessPath } from "../lab/domain/library.mjs";
 
 const { privateKey, publicKey } = await generateKeyPair("RS256");
@@ -102,6 +103,44 @@ describe("Studio library sign-in", () => {
 				})
 			).status,
 		).toBe(403);
+	});
+
+	it("distinguishes key service failure from invalid credentials", async () => {
+		const failure = new TypeError("private-provider-diagnostic");
+		const gatewayWithOutage = libraryGateway(() => {
+			throw failure;
+		});
+		const event = vi.spyOn(log, "error");
+		try {
+			const response = await gatewayWithOutage(
+				new Request(new URL(accessPath + "?code=private-auth-code", access.studio), {
+					headers: await signed(),
+				}),
+				env,
+			);
+			expect(response.status).toBe(503);
+			expect(await response.text()).toBe("");
+			expect(event.mock.calls).toEqual([[{ operation: "access", status: 503, kind: "type" }]]);
+		} finally {
+			event.mockRestore();
+		}
+	});
+
+	it("keeps upstream errors and browser credentials private", async () => {
+		const event = vi.spyOn(log, "error");
+		try {
+			const response = await call(
+				accessItems,
+				{ headers: { ...(await signed()), cookie: "private-cookie" } },
+				vi.fn().mockRejectedValue(new Error("private diagnostic")),
+			);
+			expect(response.status).toBe(503);
+			expect(response.headers.get("cache-control")).toContain("no-store");
+			expect(await response.text()).not.toContain("private");
+			expect(event.mock.calls).toEqual([[{ operation: "library", status: 503, kind: "failure" }]]);
+		} finally {
+			event.mockRestore();
+		}
 	});
 
 	it("forwards the content and range but strips all browser credentials", async () => {

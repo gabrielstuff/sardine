@@ -9,7 +9,7 @@ export function mediaURL(value) {
 	try {
 		target = new URL(value);
 	} catch {
-		throw Error("Paste a full video URL, including https://.");
+		throw new Error("Paste a full video URL, including https://.");
 	}
 	if (
 		(target.protocol !== "https:" &&
@@ -19,7 +19,7 @@ export function mediaURL(value) {
 		target.username ||
 		target.password
 	) {
-		throw Error("Choose an HTTPS video link without credentials.");
+		throw new Error("Choose an HTTPS video link without credentials.");
 	}
 	return target;
 }
@@ -106,7 +106,7 @@ export function readEdit(samples, duration, width, height) {
 		!width ||
 		!height
 	) {
-		throw Error("Use at least one second of readable video.");
+		throw new Error("Use at least one second of readable video.");
 	}
 	const cuts = [],
 		rgb = [0, 0, 0],
@@ -165,7 +165,8 @@ export function readEdit(samples, duration, width, height) {
 		palette,
 		aspect: closestAspect(width, height),
 		motion: Math.min(1, 0.15 + median / 24),
-		transition: Object.keys(transitions).sort((a, b) => transitions[b] - transitions[a])[0],
+		transition:
+			Object.keys(transitions).sort((a, b) => transitions[b] - transitions[a])[0] ?? "cut",
 		...(samples.filter((s) => s.pixel).length >= 2 ? { look: "pixel" } : null),
 	};
 }
@@ -191,7 +192,7 @@ export function parseEdit(input) {
 		palette.length !== 3 ||
 		!palette.every((v) => typeof v === "string" && /^#[a-f0-9]{6}$/iu.test(v))
 	) {
-		throw Error("Invalid edit plan. Check the duration, cuts, colours, shape and motion.");
+		throw new Error("Invalid edit plan. Check the duration, cuts, colours, shape and motion.");
 	}
 	return { duration, cuts, palette, transition, motion, aspect, look };
 }

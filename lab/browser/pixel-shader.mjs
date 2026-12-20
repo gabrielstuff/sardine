@@ -20,7 +20,7 @@ export function openPixelShader(canvas, { width: W, height: H, scale }) {
 		gl.shaderSource(shader, code);
 		gl.compileShader(shader);
 		if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-			throw Error(gl.getShaderInfoLog(shader));
+			throw new Error(gl.getShaderInfoLog(shader));
 		}
 		gl.attachShader(program, shader);
 	}
@@ -53,7 +53,7 @@ export function openPixelShader(canvas, { width: W, height: H, scale }) {
 	);
 	gl.linkProgram(program);
 	if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-		throw Error(gl.getProgramInfoLog(program));
+		throw new Error(gl.getProgramInfoLog(program));
 	}
 	gl.useProgram(program);
 	gl.disable(gl.DITHER);
@@ -78,7 +78,7 @@ export function openPixelShader(canvas, { width: W, height: H, scale }) {
 	gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, W, H);
 	gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
 	if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-		throw Error("Framebuffer incomplete");
+		throw new Error("Framebuffer incomplete");
 	}
 	gl.viewport(0, 0, W, H);
 	function pass(bytes, dither, upscale = true) {

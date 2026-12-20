@@ -4,7 +4,7 @@ async function decodePhoto(file) {
 		!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) ||
 		file.size > studio.maxPhotoBytes
 	) {
-		throw Error(
+		throw new Error(
 			"Select JPEG, PNG, WebP or AVIF photos under " + studio.maxPhotoBytes / 1e6 + " MB.",
 		);
 	}

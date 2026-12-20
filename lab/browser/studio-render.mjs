@@ -25,6 +25,7 @@ function createRenderer(movie, images, backend, maxSide) {
 		? canvas(grid.width, grid.height)
 		: canvas(Math.round(width * ratio), Math.round(height * ratio));
 	const context = source.getContext("2d", { willReadFrequently: pixel });
+	/** @type {number} */
 	const frames = movie.shots.reduce((n, shot) => n + Math.round(shot.seconds * fps), 0);
 	let gpu,
 		output = source;
@@ -41,7 +42,7 @@ function createRenderer(movie, images, backend, maxSide) {
 			}
 		}
 		if (!gpu && backend === "gpu") {
-			throw Error("WebGL 2 is unavailable. Select Auto or CPU.");
+			throw new Error("WebGL 2 is unavailable. Select Auto or CPU.");
 		}
 	}
 	if (pixel && !gpu && !preview) {
@@ -54,7 +55,7 @@ function createRenderer(movie, images, backend, maxSide) {
 			const bytes = context.getImageData(0, 0, source.width, source.height);
 			if (gpu) {
 				if (gpu.gl.isContextLost()) {
-					throw Error("Graphics context lost. Retry on CPU.");
+					throw new Error("Graphics context lost. Retry on CPU.");
 				}
 				gpu.pass(bytes.data, true);
 			} else {

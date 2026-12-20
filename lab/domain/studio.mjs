@@ -7,7 +7,7 @@ export function validAspect(aspect) {
 }
 export function dimensions(aspect, uhd = false) {
 	if (!validAspect(aspect)) {
-		throw Error("Choose a supported aspect ratio.");
+		throw new Error("Choose a supported aspect ratio.");
 	}
 	const [w, h] = studio.formats[aspect],
 		factor = uhd ? 2 : 1;
@@ -79,6 +79,7 @@ function illustration(text) {
 	}
 	return "type";
 }
+/** @param {string} brief @returns {string[]} */
 function captions(brief) {
 	const lines = brief
 		.replace(
@@ -103,6 +104,7 @@ function captions(brief) {
 		return parts;
 	});
 }
+/** @param {Partial<import("./project-types").Project>} options */
 export function draftFilm({
 	brief = "",
 	photoCount = 0,
@@ -114,7 +116,7 @@ export function draftFilm({
 }) {
 	brief = brief.trim();
 	if (!brief && !photoCount && !reference) {
-		throw Error("Describe your film or add photos.");
+		throw new Error("Describe your film or add photos.");
 	}
 	if (
 		!studio.looks.includes(look) ||
@@ -125,7 +127,7 @@ export function draftFilm({
 		photoCount < 0 ||
 		photoCount > studio.maxPhotos
 	) {
-		throw Error("Check the style, length and photo count.");
+		throw new Error("Check the style, length and photo count.");
 	}
 	const total = Math.round((reference?.duration ?? seconds) * fps);
 	const lines = captions(brief);
@@ -164,17 +166,17 @@ export function draftFilm({
 				(i > 0 && v - bounds[i - 1] < Math.floor(studio.minShotSeconds * fps)),
 		)
 	) {
-		throw Error("Check reference duration and cut positions.");
+		throw new Error("Check reference duration and cut positions.");
 	}
 	if (photoCount > bounds.length - 1) {
-		throw Error(
+		throw new Error(
 			reference
 				? "More photos than shots. Remove photos or remove the reference."
 				: "Allow at least " + photoCount * studio.minShotSeconds + " seconds for all photos.",
 		);
 	}
 	if (lines.length > bounds.length - 1) {
-		throw Error("Too many lines for these cuts. Use fewer lines or a longer film.");
+		throw new Error("Too many lines for these cuts. Use fewer lines or a longer film.");
 	}
 	const french = /\b(le|la|en|sur|un|une|les|des|du|de|au|dans|moteur|islande)\b|[éèàçîô]/iu.test(
 		brief,
@@ -217,7 +219,7 @@ export function draftFilm({
 			// caption in place instead of restarting the script.
 			const text = sample
 				? String(i + 1).padStart(2, "0")
-				: (lines[i] ?? (photoCount ? "" : lines.at(-1)));
+				: (lines[i] ?? (photoCount ? "" : (lines.at(-1) ?? "")));
 			const scene = scripted ? illustration(text) : subject;
 			const topic = sample
 				? sampleScenes[i % sampleScenes.length]
@@ -256,5 +258,5 @@ export function frameAt(movie, frame) {
 		}
 		start += frames;
 	}
-	throw Error("Frame outside film");
+	throw new Error("Frame outside film");
 }

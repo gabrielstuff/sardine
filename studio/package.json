@@ -9,7 +9,6 @@
 		"@nuxt/icon": "2.6.5",
 		"@nuxt/ui": "4.13.3",
 		"compatx": "0.2.0",
-		"nitro": "^3.0.261211-rc",
 		"nuxt": "5.0.0-alpha.0",
 		"nuxt-auth-utils": "0.6.5",
 		"tailwindcss": "^4.1.0",

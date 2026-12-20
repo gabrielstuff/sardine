@@ -1,38 +1,38 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, onUnmounted, reactive, ref, shallowRef, watch } from "vue";
-import { useRuntimeConfig } from "#app";
+import { isInput } from "../utils/file-input";
+import type { LibraryItem, Photo, Progress, Project, ShareLink, Snapshot } from "../types";
+import { useStudioLocation } from "../composables/useStudioLocation";
+import { errorMessage } from "../utils/errors";
 import {
 	connectSignedLibrary,
 	signOut,
 	connectLibrary,
 	librarySettings,
 	signInRequired,
-} from "../utils/library.js";
+} from "../utils/library";
+import type { LibraryClient } from "../utils/library";
 import { accessPath, googleLogin } from "@lab/domain/library.mjs";
 import { readProject } from "@lab/domain/project.mjs";
 
-const props = defineProps({
-	open: Boolean,
-	keepEditor: Boolean,
-	disabled: Boolean,
-	title: String,
-	project: Object,
-	photos: Array,
-	videoUrl: String,
-	restore: Function,
-});
-const emit = defineEmits(["update:open"]);
-const config = useRuntimeConfig().public;
+const props = defineProps<{
+	open: boolean;
+	editor: "empty" | "editing" | "busy";
+	title?: string;
+	project: Project;
+	photos: Array<Photo>;
+	videoUrl?: string;
+	restore: (snapshot: Snapshot, progress: Progress) => Promise<void>;
+}>();
+const emit = defineEmits<{ "update:open": [value: boolean] }>();
+const { source, origin, query, accessEnabled, accountsEnabled } = useStudioLocation();
 const setupGuide =
-	config.source.replace(/\/tree\/[^/]+$/, "") +
+	source.replace(/\/tree\/[^/]+$/, "") +
 	"/blob/main/agent/README.md#use-your-own-cloudflare-account";
-// A portable Studio ZIP on a different origin must stay independent.
-const accessEnabled = config.libraryOrigin === window.location.origin;
-const accountsEnabled = config.accountOrigin === window.location.origin;
-const query = new URLSearchParams(window.location.search);
+const bothLibraries = accessEnabled && accountsEnabled;
 const personal = ref(accountsEnabled && (!accessEnabled || query.get("library") !== "operator"));
 const manual = ref(!accessEnabled && !accountsEnabled);
-function switchLibrary(google) {
+function switchLibrary(google: boolean) {
 	disconnect();
 	manual.value = false;
 	personal.value = google;
@@ -46,27 +46,29 @@ function endSession() {
 	});
 }
 const waitingForLogin = ref(false);
-const command = "npx --offline sardine library --studio " + window.location.origin;
-const library = shallowRef(null);
+const command = "npx --offline sardine library --studio " + origin;
+const library = shallowRef<LibraryClient | null>(null);
 const code = ref("");
 const name = ref("");
 const days = ref(librarySettings.defaultDays);
-const items = ref([]);
-const cursor = ref();
-const preview = shallowRef(null);
-const links = reactive(new Map());
-const confirmDelete = ref(null);
+const items = ref<Array<LibraryItem>>([]);
+const cursor = ref<string>();
+const preview = shallowRef<{ id: string; url: string } | null>(null);
+const links = reactive(new Map<string, ShareLink>());
+const confirmDelete = ref<string | null>(null);
 const busy = ref(false);
 const status = ref("");
 const error = ref("");
-const timestamp = new Intl.DateTimeFormat(undefined, {
+const timestamp = new Intl.DateTimeFormat("en-GB", {
+	timeZone: "UTC",
+	timeZoneName: "short",
 	month: "short",
 	day: "numeric",
 	hour: "numeric",
 	minute: "2-digit",
 });
 
-function photoLabel(count) {
+function photoLabel(count: number) {
 	return count + (count === 1 ? " photo" : " photos");
 }
 function clearPreview() {
@@ -77,7 +79,10 @@ function clearPreview() {
 }
 onUnmounted(clearPreview);
 function checkLogin() {
-	if (!document.hidden && waitingForLogin.value && props.open && !busy.value) {
+	if (document.hidden || busy.value) {
+		return;
+	}
+	if (waitingForLogin.value && props.open) {
 		waitingForLogin.value = false;
 		void listSnapshots();
 	}
@@ -112,10 +117,23 @@ watch(
 	},
 	{ immediate: true },
 );
-function progress(message) {
+function progress(message: string) {
 	status.value = message;
 }
-async function run(message, task) {
+function loginRequired() {
+	disconnect();
+	if (query.get("login") === "failed") {
+		error.value = "Google sign-in did not finish. Please try again.";
+		query.delete("login");
+	}
+}
+function connectedLibrary() {
+	if (!library.value) {
+		throw signInRequired;
+	}
+	return library.value;
+}
+async function run(message: string, task: () => Promise<string | void>) {
 	if (busy.value) {
 		return;
 	}
@@ -127,30 +145,33 @@ async function run(message, task) {
 		status.value = (await task()) || "";
 	} catch (error_) {
 		if (error_ === signInRequired) {
-			disconnect();
-			if (query.get("login") === "failed") {
-				error.value = "Google sign-in did not finish. Please try again.";
-				query.delete("login");
-			}
-			return;
+			return loginRequired();
 		}
 		status.value = "";
-		error.value = error_.message;
+		error.value = errorMessage(error_);
 	} finally {
 		busy.value = false;
 	}
 }
-function copy(text) {
+function selectText(event: Event) {
+	if (isInput(event.target)) {
+		event.target.select();
+	}
+}
+function copy(text?: string) {
+	if (!text) {
+		return;
+	}
 	return run("Copying…", async () => {
 		try {
 			await navigator.clipboard.writeText(text);
 			return "Copied to clipboard.";
 		} catch {
-			throw Error("Select the text and copy it manually.");
+			return "Select the text and copy it manually.";
 		}
 	});
 }
-function listSnapshots(after) {
+function listSnapshots(after?: string) {
 	return run("Loading snapshots…", async () => {
 		const input = code.value.trim();
 		code.value = "";
@@ -181,7 +202,7 @@ function disconnect() {
 }
 function saveSnapshot() {
 	return run("Preparing snapshot…", async () => {
-		const item = await library.value.save(
+		const item = await connectedLibrary().save(
 			{
 				name: name.value.trim(),
 				days: days.value,
@@ -195,38 +216,38 @@ function saveSnapshot() {
 		return "Snapshot saved.";
 	});
 }
-function openSnapshot(id) {
+function openSnapshot(id: string) {
 	return run("Opening project…", async () => {
-		const snapshot = await library.value.open(id, progress);
+		const snapshot = await connectedLibrary().open(id, progress);
 		await props.restore(snapshot, progress);
 		emit("update:open", false);
 	});
 }
-function previewVideo(id) {
+function previewVideo(id: string) {
 	return run("Loading video…", async () => {
 		clearPreview();
-		const blob = await library.value.video(id);
+		const blob = await connectedLibrary().video(id);
 		preview.value = { id, url: URL.createObjectURL(blob) };
 	});
 }
-function share(item) {
+function share(item: LibraryItem) {
 	return run("Creating link…", async () => {
-		const { url, expiresAt } = await library.value.share(item.id);
+		const { url, expiresAt } = await connectedLibrary().share(item.id);
 		item.sharedUntil = expiresAt;
 		links.set(item.id, { url, expiresAt });
 	});
 }
-function revoke(item) {
+function revoke(item: LibraryItem) {
 	return run("Revoking link…", async () => {
-		await library.value.revoke(item.id);
+		await connectedLibrary().revoke(item.id);
 		links.delete(item.id);
 		item.sharedUntil = undefined;
 		return "Link revoked.";
 	});
 }
-function remove(id) {
+function remove(id: string) {
 	return run("Deleting snapshot…", async () => {
-		await library.value.remove(id);
+		await connectedLibrary().remove(id);
 		if (preview.value?.id === id) {
 			clearPreview();
 		}
@@ -252,7 +273,7 @@ function remove(id) {
 			color="neutral"
 			variant="ghost"
 			icon="i-lucide-library"
-			:disabled="disabled"
+			:disabled="editor === 'busy'"
 			><span class="library-label">Library</span></UButton
 		>
 		<template #body>
@@ -270,19 +291,21 @@ function remove(id) {
 					id="library-sign-in"
 					:href="personal ? googleLogin : accessPath"
 					external
-					:target="keepEditor ? '_blank' : '_self'"
+					:target="editor === 'editing' ? '_blank' : '_self'"
 					rel="noopener"
 					icon="i-lucide-lock-keyhole"
 					:disabled="busy"
-					@click="waitingForLogin = keepEditor"
+					@click="waitingForLogin = editor === 'editing'"
 					>{{ personal ? "Sign in with Google" : "Sign in with Cloudflare" }}</UButton
 				>
-				<p v-if="keepEditor">Return to this tab after sign-in to keep editing your project.</p>
+				<p v-if="editor === 'editing'">
+					Return to this tab after sign-in to keep editing your project.
+				</p>
 				<a v-if="personal" href="/privacy" class="underline" target="_blank" rel="noopener"
 					>Privacy and storage</a
 				>
 				<UButton
-					v-if="accessEnabled && accountsEnabled"
+					v-if="bothLibraries"
 					color="neutral"
 					variant="outline"
 					:disabled="busy"
@@ -405,7 +428,7 @@ function remove(id) {
 					</details>
 				</div>
 				<UButton
-					v-if="library.access && accessEnabled && accountsEnabled"
+					v-if="library.access && bothLibraries"
 					color="neutral"
 					variant="link"
 					:disabled="busy"
@@ -532,7 +555,7 @@ function remove(id) {
 									>Preview</UButton
 								>
 								<UButton
-									v-if="item.sharedUntil > Date.now()"
+									v-if="item.sharedUntil && item.sharedUntil > Date.now()"
 									data-action="revoke"
 									color="neutral"
 									variant="ghost"
@@ -559,7 +582,7 @@ function remove(id) {
 								:src="preview.url"
 								:aria-label="item.name"
 							/>
-							<p v-if="item.sharedUntil > Date.now()">
+							<p v-if="item.sharedUntil && item.sharedUntil > Date.now()">
 								Anyone with the link can watch until {{ timestamp.format(item.sharedUntil) }}.
 							</p>
 							<p v-else>
@@ -569,17 +592,17 @@ function remove(id) {
 								<input
 									data-action="share-url"
 									class="flex-1"
-									:value="links.get(item.id).url"
+									:value="links.get(item.id)?.url"
 									readonly
 									aria-label="Video link"
-									@focus="$event.target.select()"
+									@focus="selectText"
 								/>
 								<UButton
 									data-action="copy"
 									color="neutral"
 									variant="outline"
 									:disabled="busy"
-									@click="copy(links.get(item.id).url)"
+									@click="copy(links.get(item.id)?.url)"
 									>Copy link</UButton
 								>
 							</div>

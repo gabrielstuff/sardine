@@ -1,3 +1,4 @@
+import { unavailable } from "../src/worker-errors.ts";
 import { DurableObject, WorkerEntrypoint, exports } from "cloudflare:workers";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createServer } from "./tools.mjs";
@@ -6,9 +7,9 @@ import { dispatchBudget } from "./domain/cost.mjs";
 import { readVoice } from "./domain/voice.mjs";
 import { publicStatus, runJob, saveVoice, voicePath } from "./jobs.mjs";
 import { photoInputs, photoPath, savePhoto } from "./domain/photos.mjs";
-import { librarySettings } from "../lab/domain/library.mjs";
+import { librarySettings, libraryOrigin } from "../lab/domain/library.mjs";
 import { issueSession } from "./domain/library.mjs";
-import { libraryRequest, libraryRoute } from "./library-http.mjs";
+import { libraryRequest, libraryRoute } from "./library-http.ts";
 import { agentLibrary } from "./library-agent.mjs";
 export { LibraryItem } from "./library-item.mjs";
 
@@ -16,8 +17,12 @@ const itemFor = (id) => exports.LibraryItem.getByName(id);
 
 // Only the Studio service binding can invoke this entrypoint. It cannot run jobs.
 export class StudioLibrary extends WorkerEntrypoint {
-	fetch(request) {
-		return libraryRoute(request, this.env.MEDIA, itemFor);
+	async fetch(request) {
+		try {
+			return await libraryRoute(request, this.env.MEDIA, itemFor);
+		} catch (error) {
+			return unavailable("library", error);
+		}
 	}
 }
 
@@ -127,7 +132,7 @@ function visualStream(store, input) {
 				const photo = await store.object(photoPath(id));
 				if (photo.size > librarySettings.maxPhotoBytes) {
 					await photo.body.cancel();
-					throw Error("Photo exceeds the import limit.");
+					throw new Error("Photo exceeds the import limit.");
 				}
 				const length = new Uint8Array(4);
 				new DataView(length.buffer).setUint32(0, photo.size);
@@ -258,89 +263,93 @@ async function authorized(request, env) {
 }
 export default {
 	async fetch(req, env) {
-		const { origin, pathname } = new URL(req.url);
-		if (
-			pathname === "/library" ||
-			pathname.startsWith("/watch/") ||
-			(pathname.startsWith("/library/") && pathname !== "/library/session")
-		) {
-			return libraryRequest(req, env, itemFor);
-		}
-		if (!(await authorized(req, env))) {
-			return new Response(null, { status: 401, headers: { "www-authenticate": "Bearer" } });
-		}
-		if (req.headers.has("origin") && req.headers.get("origin") !== origin) {
-			return new Response(null, { status: 403 });
-		}
-		if (req.method === "GET" && /^\/outputs\/[0-9a-f]{64}\.mp4$/.test(pathname)) {
-			const item = await env.MEDIA.get(pathname.slice(1));
-			if (!item) {
-				return new Response(null, { status: 404 });
-			}
-			return new Response(item.body, {
-				headers: {
-					"content-type": "video/mp4",
-					"cache-control": "private, no-store",
-					"content-length": String(item.size),
-				},
-			});
-		}
-		const size = Number(req.headers.get("content-length"));
-		if (pathname === "/library/session" && req.method === "POST") {
-			if (!size || size > 4096) {
-				return new Response(null, { status: 413 });
-			}
-			try {
-				return Response.json(await issueSession(env.TOKEN, origin, (await req.json()).origin), {
-					headers: { "cache-control": "private, no-store" },
-				});
-			} catch {
-				return new Response("Check your Studio origin.", { status: 400 });
-			}
-		}
-		if (pathname === "/photos" && req.method === "PUT") {
-			if (!size || size > librarySettings.maxPhotoBytes) {
-				return new Response(null, { status: 413 });
-			}
-			try {
-				return Response.json(
-					await savePhoto(mediaStore(env.MEDIA), new Uint8Array(await req.arrayBuffer())),
-				);
-			} catch {
-				return new Response("Invalid photo", { status: 400 });
-			}
-		}
-		if (pathname === "/voice" && req.method === "PUT") {
-			if (!size || size > limits.maxSeconds * sampleRate * 2 + 65_536) {
-				return new Response(null, { status: 413 });
-			}
-			try {
-				return Response.json(
-					await saveVoice(mediaStore(env.MEDIA), new Uint8Array(await req.arrayBuffer())),
-				);
-			} catch {
-				return new Response("Invalid WAV", { status: 400 });
-			}
-		}
-		if (pathname !== "/mcp") {
-			return new Response(null, { status: 404 });
-		}
-		if (req.method !== "POST") {
-			return new Response(null, { status: 405, headers: { allow: "POST" } });
-		}
-		if (!size || size > 4 * Math.ceil(librarySettings.maxPhotoBytes / 3) + 4096) {
-			return new Response(null, { status: 413 });
-		}
-		const transport = new WebStandardStreamableHTTPServerTransport({
-			sessionIdGenerator: undefined,
-			enableJsonResponse: true,
-		});
-		const server = createServer(cloudBackend(env));
 		try {
-			await server.connect(transport);
-			return await transport.handleRequest(req);
-		} finally {
-			await server.close();
+			return await route(req, env);
+		} catch (error) {
+			if (error instanceof Error && error.name === "InvalidMedia") {
+				return new Response(error.message, { status: 400 });
+			}
+			return unavailable("agent", error);
 		}
 	},
 };
+async function route(req, env) {
+	const { origin, pathname } = new URL(req.url);
+	if (
+		pathname === "/library" ||
+		pathname.startsWith("/watch/") ||
+		(pathname.startsWith("/library/") && pathname !== "/library/session")
+	) {
+		return libraryRequest(req, env, itemFor);
+	}
+	if (!(await authorized(req, env))) {
+		return new Response(null, { status: 401, headers: { "www-authenticate": "Bearer" } });
+	}
+	if (req.headers.has("origin") && req.headers.get("origin") !== origin) {
+		return new Response(null, { status: 403 });
+	}
+	if (req.method === "GET" && /^\/outputs\/[0-9a-f]{64}\.mp4$/.test(pathname)) {
+		const item = await env.MEDIA.get(pathname.slice(1));
+		if (!item) {
+			return new Response(null, { status: 404 });
+		}
+		return new Response(item.body, {
+			headers: {
+				"content-type": "video/mp4",
+				"cache-control": "private, no-store",
+				"content-length": String(item.size),
+			},
+		});
+	}
+	const size = Number(req.headers.get("content-length"));
+	if (pathname === "/library/session" && req.method === "POST") {
+		if (!size || size > 4096) {
+			return new Response(null, { status: 413 });
+		}
+		let studio;
+		try {
+			studio = libraryOrigin((await req.json()).origin);
+		} catch {
+			return new Response("Check your Studio origin.", { status: 400 });
+		}
+		return Response.json(await issueSession(env.TOKEN, origin, studio), {
+			headers: { "cache-control": "private, no-store" },
+		});
+	}
+	if (pathname === "/photos" && req.method === "PUT") {
+		if (!size || size > librarySettings.maxPhotoBytes) {
+			return new Response(null, { status: 413 });
+		}
+		return Response.json(
+			await savePhoto(mediaStore(env.MEDIA), new Uint8Array(await req.arrayBuffer())),
+		);
+	}
+	if (pathname === "/voice" && req.method === "PUT") {
+		if (!size || size > limits.maxSeconds * sampleRate * 2 + 65_536) {
+			return new Response(null, { status: 413 });
+		}
+		return Response.json(
+			await saveVoice(mediaStore(env.MEDIA), new Uint8Array(await req.arrayBuffer())),
+		);
+	}
+	if (pathname !== "/mcp") {
+		return new Response(null, { status: 404 });
+	}
+	if (req.method !== "POST") {
+		return new Response(null, { status: 405, headers: { allow: "POST" } });
+	}
+	if (!size || size > 4 * Math.ceil(librarySettings.maxPhotoBytes / 3) + 4096) {
+		return new Response(null, { status: 413 });
+	}
+	const transport = new WebStandardStreamableHTTPServerTransport({
+		sessionIdGenerator: undefined,
+		enableJsonResponse: true,
+	});
+	const server = createServer(cloudBackend(env));
+	try {
+		await server.connect(transport);
+		return await transport.handleRequest(req);
+	} finally {
+		await server.close();
+	}
+}

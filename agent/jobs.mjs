@@ -30,7 +30,7 @@ export async function saveMovie(store, input) {
 	const movie = compose(input);
 	for (const id of new Set(movie.photoIds)) {
 		if (!(await store.has(photoPath(id)))) {
-			throw Error("Upload every photo to this server before creating the collage.");
+			throw new Error("Upload every photo to this server before creating the collage.");
 		}
 	}
 	if (movie.voice) {

@@ -19,7 +19,7 @@ export async function encodeFrames(
 	signal?.throwIfAborted();
 	const quality = new Quality("high");
 	if (!(await canEncodeVideo("avc", { width, height, frameRate: fps, quality }))) {
-		throw Error(
+		throw new Error(
 			"H.264 is unavailable at " +
 				width +
 				" × " +
@@ -28,7 +28,7 @@ export async function encodeFrames(
 		);
 	}
 	if (data && !(await canEncodeAudio("aac", { sampleRate, numberOfChannels: 1, quality }))) {
-		throw Error("AAC is unavailable. Switch off the soundtrack or use desktop Chrome.");
+		throw new Error("AAC is unavailable. Switch off the soundtrack or use desktop Chrome.");
 	}
 	signal?.throwIfAborted();
 	const output = new Output({
@@ -77,7 +77,7 @@ export async function encodeFrames(
 		width,
 		height: canvas.height,
 		fps,
-		frames,
+		frames: Number(frames),
 		bytes: blob.size,
 		elapsedMs: Math.round(performance.now() - started),
 		runtime: "browser",

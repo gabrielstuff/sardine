@@ -250,9 +250,14 @@ The movie response gives the relative `path`, total `bytes`, `indexBytes`, timel
 
 For Studio alone, run `npm ci` and `npm run studio:verify` with desktop Chrome installed. This tests the packaged app, including project recovery, cancellation and exports at all configured sizes. No Cloudflare login is required.
 
+Run `npm run check` with Node 26 before a release. It checks the Worker types, Nuxt configurations, authentication routes and Vue templates. Vite+ fails on warnings and invalid throws. [nuxt-harness](https://github.com/edumapper/nuxt-harness) runs its static checks and typed ESLint rules on both Nuxt projects. Run `npm run lint` for lint checks alone. The quality package uses TypeScript 6 for Vue and ESLint. The Workers use TypeScript 7.
+
+Studio requires TypeScript, including `<script setup lang="ts">` in Vue components. The command-line tools and parts of the render engine still use JavaScript. Worker failure events use evlog. Record the operation, HTTP status and error category. Keep request data, credentials and provider messages out of logs.
+
 For the full suite, install FFmpeg with libx264, ffprobe and Docker. Tests create a temporary local credential. Only the last three commands below require a running local importer and its development token.
 
 ```sh
+npm ci
 npm ci --prefix lab
 npm ci --prefix agent
 npm run check

@@ -1,5 +1,5 @@
 import { defineHandler } from "nuxt/server";
-import { librarySettings } from "../../../../lab/domain/library.mjs";
+import { librarySettings } from "@lab/domain/library.mjs";
 
 export default defineHandler(
 	() =>

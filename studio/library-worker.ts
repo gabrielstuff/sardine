@@ -1,9 +1,21 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { reportFailure, unavailable } from "../src/worker-errors";
+import { createRemoteJWKSet, jwtVerify, errors } from "jose";
 import { accessPath, accessItems } from "../lab/domain/library.mjs";
+
+// An invalid assertion needs sign-in. A key service failure needs a retry.
+const credentialErrors = new Set<unknown>([
+	errors.JWTExpired.code,
+	errors.JWTInvalid.code,
+	errors.JWTClaimValidationFailed.code,
+	errors.JWSInvalid.code,
+	errors.JWSSignatureVerificationFailed.code,
+	errors.JOSEAlgNotAllowed.code,
+	errors.JWKSNoMatchingKey.code,
+]);
 
 // The static asset router does not forward ctx.access. Verify the signed
 // assertion here before calling the private service binding.
-function accessKeys(issuer) {
+function accessKeys(issuer: string) {
 	return createRemoteJWKSet(new URL("/cdn-cgi/access/certs", issuer));
 }
 export const privateHeaders = {
@@ -11,11 +23,11 @@ export const privateHeaders = {
 	"x-content-type-options": "nosniff",
 	"referrer-policy": "no-referrer",
 };
-export function denied(status) {
+export function denied(status: number) {
 	return new Response(null, { status, headers: privateHeaders });
 }
 
-export function libraryRequestFor(target, request) {
+export function libraryRequestFor(target: URL, request: Request) {
 	const upstream = new Request(target, request);
 	// Never forward the browser's Access cookie, assertion or bearer token.
 	const headerNames = [...upstream.headers.keys()];
@@ -29,8 +41,9 @@ export function libraryRequestFor(target, request) {
 }
 
 export function libraryGateway(keysFor = accessKeys) {
-	let issuer, keys;
-	return async function handle(request, env) {
+	let issuer: string | undefined;
+	let keys: ReturnType<typeof accessKeys> | undefined;
+	return async function handle(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
 		const login = url.pathname === accessPath;
 		const items = url.pathname === accessItems || url.pathname.startsWith(accessItems + "/");
@@ -49,17 +62,18 @@ export function libraryGateway(keysFor = accessKeys) {
 			return denied(403);
 		}
 		const assertion = request.headers.get("cf-access-jwt-assertion");
-		if (!assertion || !env.ACCESS_ISSUER || !env.ACCESS_AUDIENCE) {
+		const audience: unknown = env.ACCESS_AUDIENCE;
+		if (!assertion || !env.ACCESS_ISSUER || typeof audience !== "string" || !audience) {
 			return denied(401);
 		}
 		try {
-			if (env.ACCESS_ISSUER !== issuer) {
+			if (!keys || env.ACCESS_ISSUER !== issuer) {
 				keys = keysFor(env.ACCESS_ISSUER);
 				issuer = env.ACCESS_ISSUER;
 			}
 			const { payload } = await jwtVerify(assertion, keys, {
 				issuer,
-				audience: env.ACCESS_AUDIENCE,
+				audience,
 				algorithms: ["RS256"],
 				requiredClaims: ["exp", "iat", "sub", "email"],
 			});
@@ -71,8 +85,12 @@ export function libraryGateway(keysFor = accessKeys) {
 			) {
 				return denied(403);
 			}
-		} catch {
-			return denied(401);
+		} catch (error) {
+			if (error instanceof Error && "code" in error && credentialErrors.has(error.code)) {
+				return denied(401);
+			}
+			reportFailure("access", 503, error);
+			return denied(503);
 		}
 		if (login) {
 			return new Response(null, {
@@ -80,11 +98,19 @@ export function libraryGateway(keysFor = accessKeys) {
 				headers: { ...privateHeaders, location: env.ACCOUNTS ? "/?library=operator" : "/?library" },
 			});
 		}
+		if (!env.AGENT_ORIGIN || !env.LIBRARY) {
+			return denied(503);
+		}
 		const target = new URL(env.AGENT_ORIGIN);
 		target.pathname = "/library" + url.pathname.slice(accessItems.length);
 		target.search = url.search;
 		const upstream = libraryRequestFor(target, request);
-		const result = await env.LIBRARY.fetch(upstream);
+		let result: Response;
+		try {
+			result = await env.LIBRARY.fetch(upstream);
+		} catch (error) {
+			result = unavailable("library", error);
+		}
 		const response = new Response(result.body, result);
 		for (const [name, value] of Object.entries(privateHeaders)) {
 			response.headers.set(name, value);
