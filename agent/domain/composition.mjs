@@ -4,6 +4,9 @@ import settings from "../../sardine.config.json" with { type: "json" };
 import { sceneIds } from "../../lab/domain/render-settings.mjs";
 import { photoSlots } from "../../lab/domain/studio.mjs";
 
+import { hash } from "./hash.mjs";
+export { hash };
+
 export const limits = settings.agent;
 export const { audioSampleRate: sampleRate, framesPerSecond: defaultFps } = settings.media;
 if (
@@ -539,11 +542,6 @@ export function segments(movie) {
 		}
 	}
 	return output;
-}
-export async function hash(bytes) {
-	const data = typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes;
-	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-	return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 export const movieId = (movie) => hash(JSON.stringify(movie));
 export async function plan(movie, hasChunk) {

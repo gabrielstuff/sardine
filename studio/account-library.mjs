@@ -1,13 +1,13 @@
 import { accountItems } from "../lab/domain/library.mjs";
 import { libraryRoute } from "../agent/library-http.mjs";
-import { ownerKey, owns, listOwned, reserve } from "./account-index.mjs";
+import { owns, listOwned, reserve } from "./account-index.mjs";
 import { denied, libraryRequestFor } from "./library-worker.mjs";
 
 export async function accountLibrary(request, env, user, itemFor) {
 	const url = new URL(request.url);
 	const suffix = url.pathname.slice(accountItems.length);
 	const { ACCOUNTS: db, MEDIA: bucket } = env;
-	const owner = await ownerKey(user.sub);
+	const { owner } = user;
 	const id = suffix.split("/")[1];
 	const cursor = url.searchParams.get("cursor");
 	const login = request.headers.get("x-sardine-login");

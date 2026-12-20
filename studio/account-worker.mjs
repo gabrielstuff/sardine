@@ -1,13 +1,13 @@
 import { exports } from "cloudflare:workers";
 import auth from "./auth/.output/server/index.mjs";
-import { LibraryItem } from "../agent/library-item.mjs";
+import { SnapshotStorage } from "../agent/snapshot-storage.mjs";
 import { libraryRequest } from "../agent/library-http.mjs";
 import { accessPath, accountItems, googleLogin, googleLogout } from "../lab/domain/library.mjs";
 import operator, { denied, privateHeaders } from "./library-worker.mjs";
 import { accountLibrary } from "./account-library.mjs";
 import { releaseSnapshot } from "./account-index.mjs";
 
-export class AccountSnapshot extends LibraryItem {
+export class AccountSnapshot extends SnapshotStorage {
 	async purge(id) {
 		await releaseSnapshot(this.env.ACCOUNTS, id);
 		await super.purge(id);
@@ -57,7 +57,7 @@ async function route(request, env, ctx) {
 		return denied(503);
 	}
 	const { user } = await session.json();
-	if (!user?.sub || !user.login) {
+	if (!user?.owner || !user.login) {
 		return denied(401);
 	}
 	return accountLibrary(request, env, user, (id) => exports.AccountSnapshot.getByName(id));

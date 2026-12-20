@@ -1,10 +1,7 @@
 import { librarySettings } from "../lab/domain/library.mjs";
 import { activeItem, itemPattern, summary } from "../agent/domain/library.mjs";
-import { hash } from "../agent/domain/composition.mjs";
 
-// A Google subject is stable even if the user's email changes. The account
-// key and Google subject stay on the server. An empty library needs no row.
-export const ownerKey = (subject) => hash("google:" + subject);
+// An empty library needs no row.
 const schema = [
 	"CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, owner TEXT NOT NULL, reserved INTEGER NOT NULL, expires INTEGER NOT NULL)",
 	"CREATE INDEX IF NOT EXISTS snapshots_by_owner ON snapshots(owner,id)",

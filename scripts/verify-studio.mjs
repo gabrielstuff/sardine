@@ -16,6 +16,9 @@ const config = JSON.parse(readFileSync(join(worker, "worker.config.json"), "utf8
 const access = accessBuild(process.env);
 const accounts = accountBuild();
 if (accounts) {
+	// Keep the editor renderer and agent composition schemas off the login path.
+	const bundle = readFileSync(join(worker, "bundle", config.manifest.mainModule), "utf8");
+	assert.doesNotMatch(bundle, /vue__server-renderer|agent\/domain\/composition\.mjs/);
 	assert.equal(config.env.ACCOUNTS.id, accounts.database);
 	assert.equal(config.env.MEDIA.type, "r2");
 	assert.equal(config.env.STUDIO_ORIGIN.value, accounts.studio);

@@ -74,6 +74,7 @@ async function login(code) {
 	const { account, items } = await list.json();
 	assert.equal(account.email, "same@example.test");
 	assert.equal(account.sub, undefined);
+	assert.equal(account.owner, undefined);
 	const headers = { ...auth, "x-sardine-login": account.login };
 	return {
 		headers,
@@ -99,7 +100,6 @@ async function verifyAccounts() {
 	assert.deepEqual(a.items, []);
 	const data = {
 		days: 1,
-		name: "Only A",
 		video: true,
 		project: {
 			brief: "Private",
@@ -109,33 +109,58 @@ async function verifyAccounts() {
 			uhd: false,
 			sound: true,
 			reference: null,
-			photoCount: 0,
-			photos: [],
+			photoCount: 1,
+			photos: ["samples.png"],
 		},
 	};
-	const created = await a.call("", "POST", JSON.stringify(data));
-	assert.equal(created.status, 201);
-	const { id } = await created.json();
-	const path = "/" + id;
 	const video = "0000ftypisom1234";
-	assert.equal((await b.call(path + "/video", "PUT", video)).status, 404);
-	assert.equal((await a.call(path + "/video", "PUT", video)).status, 204);
-	assert.equal((await a.call(path + "/commit", "POST")).status, 200);
-	assert.equal((await a.call(path + "/video")).status, 200);
-	assert.equal((await (await a.call()).json()).items.length, 1);
-	assert.equal((await login("first")).items[0].name, "Only A");
+	const photo = readFileSync("docs/samples.png");
+	async function save(owner, other, name) {
+		const created = await owner.call("", "POST", JSON.stringify({ ...data, name }));
+		assert.equal(created.status, 201);
+		const { id } = await created.json();
+		const path = "/" + id;
+		assert.equal((await other.call(path + "/0", "PUT", photo)).status, 404);
+		assert.equal((await owner.call(path + "/0", "PUT", "invalid")).status, 400);
+		assert.equal((await owner.call(path + "/0", "PUT", photo)).status, 204);
+		assert.equal((await other.call(path + "/video", "PUT", video)).status, 404);
+		assert.equal((await owner.call(path + "/video", "PUT", video)).status, 204);
+		assert.equal((await owner.call(path + "/commit", "POST")).status, 200);
+		const restored = await owner.call(path + "/0");
+		assert.equal(restored.headers.get("content-type"), "image/png");
+		assert.deepEqual(Buffer.from(await restored.arrayBuffer()), photo);
+		const movie = await owner.call(path + "/video");
+		assert.equal(movie.status, 200);
+		assert.equal(movie.headers.get("content-length"), String(video.length));
+		assert.equal(await movie.text(), video);
+		return path;
+	}
+	const path = await save(a, b, "Only A");
 	assert.deepEqual((await (await b.call()).json()).items, []);
-	for (const [suffix, method] of [
-		["", "GET"],
-		["/video", "GET"],
-		["/video", "HEAD"],
-		["/0", "GET"],
-		["/share", "POST"],
-		["/share", "DELETE"],
-		["/commit", "POST"],
-		["", "DELETE"],
+	const secondPath = await save(b, a, "Only B");
+	for (const [owner, other, ownPath, subject, name] of [
+		[a, b, path, "first", "Only A"],
+		[b, a, secondPath, "second", "Only B"],
 	]) {
-		assert.equal((await b.call(path + suffix, method)).status, 404);
+		const { items } = await login(subject);
+		assert.deepEqual(
+			items.map((item) => item.name),
+			[name],
+		);
+		for (const [suffix, method] of [
+			["", "GET"],
+			["/video", "GET"],
+			["/video", "HEAD"],
+			["/0", "GET"],
+			["/0", "HEAD"],
+			["/share", "POST"],
+			["/share", "DELETE"],
+			["/commit", "POST"],
+			["", "DELETE"],
+		]) {
+			assert.equal((await other.call(ownPath + suffix, method)).status, 404);
+		}
+		assert.equal((await owner.call(ownPath)).status, 200);
 	}
 	const crossTab = { ...a.headers, cookie: b.headers.cookie };
 	assert.equal(
@@ -158,6 +183,9 @@ async function verifyAccounts() {
 	assert.equal((await server.fetch(url)).status, 404);
 	assert.equal((await a.call(path, "DELETE")).status, 204);
 	assert.deepEqual((await (await a.call()).json()).items, []);
+	assert.equal((await b.call(secondPath + "/video")).status, 200);
+	assert.equal((await b.call(secondPath, "DELETE")).status, 204);
+	assert.deepEqual((await (await b.call()).json()).items, []);
 	const logout = await send(googleLogout, { method: "POST", headers: a.headers });
 	assert.match(logout.headers.get("set-cookie"), /Max-Age=0|Expires=.*1970/i);
 	process.stdout.write("Account isolation, Google callback, storage, sharing and logout passed.\n");

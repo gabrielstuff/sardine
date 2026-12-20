@@ -1,5 +1,5 @@
 import { libraryOrigin } from "../lab/domain/library.mjs";
-import { validatePhoto } from "./domain/photos.mjs";
+import { validatePhoto } from "./domain/photo-validation.mjs";
 import {
 	activeItem,
 	fileKey,
@@ -18,7 +18,8 @@ async function video(bucket, entry, request) {
 	}
 	const range = request.headers.get("range");
 	const key = fileKey(entry.id, "video");
-	const head = await bucket.head(key);
+	const full = !range && request.method === "GET";
+	const head = full ? await bucket.get(key) : await bucket.head(key);
 	if (!head) {
 		return missing();
 	}
@@ -54,7 +55,7 @@ async function video(bucket, entry, request) {
 	if (request.method === "HEAD") {
 		return new Response(null, init);
 	}
-	const object = await bucket.get(key, { range: { offset, length } });
+	const object = full ? head : await bucket.get(key, { range: { offset, length } });
 	return object ? new Response(object.body, init) : missing();
 }
 
@@ -109,8 +110,17 @@ export async function libraryRoute(request, bucket, itemFor, list = listItems) {
 	if (/^(0|[1-9]\d?)$/.test(action) && Number(action) < entry.project.photoCount) {
 		const object = await bucket.get(fileKey(id, action));
 		if (object) {
+			// Only the upload validator sets photoType. Older objects need inspection.
+			const type = object.customMetadata?.photoType;
+			if (["image/jpeg", "image/png", "image/webp"].includes(type)) {
+				return new Response(request.method === "HEAD" ? null : object.body, {
+					headers: { "content-type": type },
+				});
+			}
 			const bytes = new Uint8Array(await object.arrayBuffer());
-			return new Response(bytes, { headers: { "content-type": validatePhoto(bytes) } });
+			return new Response(request.method === "HEAD" ? null : bytes, {
+				headers: { "content-type": validatePhoto(bytes) },
+			});
 		}
 	}
 	return missing();

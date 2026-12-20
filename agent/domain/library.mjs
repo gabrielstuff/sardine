@@ -1,6 +1,6 @@
 import { librarySettings, libraryOrigin } from "../../lab/domain/library.mjs";
 import { readProject } from "../../lab/domain/project.mjs";
-import { hash } from "./composition.mjs";
+import { hash } from "./hash.mjs";
 
 const minute = 60_000;
 const hour = minute * 60;

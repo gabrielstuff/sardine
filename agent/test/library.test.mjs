@@ -16,6 +16,7 @@ import {
 } from "../domain/library.mjs";
 import { libraryRequest } from "../library-http.mjs";
 import { LibraryItem } from "../library-item.mjs";
+import { createCanvas } from "../engine/canvas.mjs";
 
 vi.mock("cloudflare:workers", () => ({
 	DurableObject: class {
@@ -102,9 +103,11 @@ it("caps video links at retention and omits private details from summaries", asy
 // Keep real Request, Response and stream handling around in-memory R2 objects.
 function bucket() {
 	const files = new Map();
+	const metadata = new Map();
 	return {
-		async put(key, value) {
+		async put(key, value, options) {
 			files.set(key, new Uint8Array(await new Response(value).arrayBuffer()));
+			metadata.set(key, options?.customMetadata);
 		},
 		head(key) {
 			return files.has(key) ? { size: files.get(key).length } : null;
@@ -114,11 +117,15 @@ function bucket() {
 			if (!bytes) {
 				return null;
 			}
-			return new Response(range ? bytes.slice(range.offset, range.offset + range.length) : bytes);
+			const response = new Response(
+				range ? bytes.slice(range.offset, range.offset + range.length) : bytes,
+			);
+			return Object.assign(response, { size: bytes.length, customMetadata: metadata.get(key) });
 		},
 		delete(keys) {
 			for (const key of [keys].flat()) {
 				files.delete(key);
+				metadata.delete(key);
 			}
 		},
 		list({ prefix }) {
@@ -145,7 +152,7 @@ it("lists only active snapshots, newest first, and skips expired objects", async
 	expect(await activeItem(media, "unknown")).toBeNull();
 });
 
-async function library() {
+async function library(input = data) {
 	vi.setSystemTime(Date.now());
 	const env = { MEDIA: bucket(), TOKEN: secret };
 	const state = new Map();
@@ -172,7 +179,7 @@ async function library() {
 		}
 		return libraryRequest(req, env, () => item);
 	}
-	const begin = await request("/library", "POST", JSON.stringify(data));
+	const begin = await request("/library", "POST", JSON.stringify(input));
 	expect(begin.status).toBe(201);
 	const { id } = await begin.json();
 	const publicRead = (url, headers = {}, method = "GET") =>
@@ -201,6 +208,37 @@ it("keeps projects private, hides unfinished uploads and deletes committed media
 	expect(media.head(fileKey(id, "video"))).toBeNull();
 });
 
+it("streams verified photos and inspects older uploads before serving them", async () => {
+	const { request, path, media, id } = await library({
+		...data,
+		project: { ...project, photoCount: 1, photos: ["coast.png"] },
+		video: false,
+	});
+	const png = createCanvas(8, 8).encodeSync("png");
+	expect((await request(path + "/0", "PUT", png)).status).toBe(204);
+	expect((await request(path + "/commit", "POST")).status).toBe(200);
+	const key = fileKey(id, "0");
+	const get = media.get.bind(media);
+	const read = vi.fn();
+	vi.spyOn(media, "get").mockImplementation((name, options) => {
+		const object = get(name, options);
+		if (name === key) {
+			vi.spyOn(object, "arrayBuffer").mockImplementationOnce(() => {
+				read();
+				return new Response(object.body).arrayBuffer();
+			});
+		}
+		return object;
+	});
+	const photo = await request(path + "/0");
+	expect(photo.headers.get("content-type")).toBe("image/png");
+	expect(Buffer.from(await photo.arrayBuffer())).toEqual(png);
+	expect(read).not.toHaveBeenCalled();
+	await media.put(key, png);
+	expect((await request(path + "/0")).headers.get("content-type")).toBe("image/png");
+	expect(read).toHaveBeenCalledOnce();
+});
+
 it("exposes only the shared MP4 and immediately invalidates rotated or revoked links", async () => {
 	const { request, path, publicRead, media, id } = await library();
 	await request(path + "/video", "PUT", video);
@@ -212,7 +250,10 @@ it("exposes only the shared MP4 and immediately invalidates rotated or revoked l
 	expect((await publicRead(url + "/0")).status).toBe(404);
 	expect((await publicRead(url, {}, "POST")).status).toBe(404);
 	expect(JSON.stringify(await activeItem(media, id))).not.toContain(url.split("/").at(-1));
+	const head = vi.spyOn(media, "head");
 	const response = await publicRead(url);
+	expect(head).not.toHaveBeenCalled();
+	expect(response.headers.get("content-length")).toBe(String(video.length));
 	expect(response.headers.get("cache-control")).toContain("no-store");
 	expect(response.headers.get("content-type")).toBe("video/mp4");
 	expect(await response.text()).toBe(video);

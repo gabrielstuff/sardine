@@ -1,9 +1,17 @@
+import { fileURLToPath } from "node:url";
 import { defineNuxtConfig } from "nuxt/config";
 import { deployment } from "../../scripts/deployment-settings.mjs";
 
 export default defineNuxtConfig({
 	compatibilityDate: deployment.compatibilityDate,
 	ssr: false,
+	// Studio serves static HTML. Only authentication and privacy need Nitro.
+	experimental: { noVueServer: true },
+	vite: {
+		nitro: {
+			services: { ssr: { entry: fileURLToPath(new URL("./unmatched.mjs", import.meta.url)) } },
+		},
+	},
 	devtools: { enabled: false },
 	telemetry: false,
 	modules: [["nuxt-auth-utils", { serverUtilsOnly: true }]],

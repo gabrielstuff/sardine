@@ -1,5 +1,6 @@
 import { defineOAuthGoogleEventHandler, replaceUserSession } from "#imports/server";
 import { sendRedirect } from "nuxt/server";
+import { ownerKey } from "../../../owner.mjs";
 
 export default defineOAuthGoogleEventHandler({
 	config: {
@@ -17,7 +18,7 @@ export default defineOAuthGoogleEventHandler({
 			return sendRedirect(event, "/?library&login=failed");
 		}
 		await replaceUserSession(event, {
-			user: { sub: user.sub, email: user.email, login: crypto.randomUUID() },
+			user: { owner: await ownerKey(user.sub), email: user.email, login: crypto.randomUUID() },
 		});
 		return sendRedirect(event, "/?library");
 	},
