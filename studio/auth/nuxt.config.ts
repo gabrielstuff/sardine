@@ -6,10 +6,11 @@ import { deployment } from "../../scripts/deployment-settings.ts";
 
 export default defineNuxtConfig({
 	compatibilityDate: formatDate(deployment.compatibilityDate),
+	buildId: "studio-auth",
 	ssr: false,
 	alias: { "@lab": fileURLToPath(new URL("../../lab", import.meta.url)) },
 	// Studio serves static HTML. Only authentication and privacy need Nitro.
-	experimental: { noVueServer: true },
+	experimental: { noVueServer: true, appManifest: false },
 	vite: {
 		nitro: {
 			services: { ssr: { entry: fileURLToPath(new URL("./unmatched.ts", import.meta.url)) } },
@@ -25,5 +26,5 @@ export default defineNuxtConfig({
 			cookie: { secure: true, httpOnly: true, sameSite: "lax", path: "/" },
 		},
 	},
-	nitro: { preset: "cloudflare-module" },
+	nitro: { preset: "cloudflare-module", assetsMtime: false },
 });

@@ -23,6 +23,8 @@ if (accounts) {
 	// Keep the editor renderer and agent composition schemas off the login path.
 	const bundle = readFileSync(join(worker, "bundle", config.manifest.mainModule), "utf8");
 	assert.doesNotMatch(bundle, /vue__server-renderer|agent\/domain\/composition\.ts/);
+	// Nitro must not embed per-build UUIDs or file modification times.
+	assert.doesNotMatch(bundle, /"buildId":\s*"[0-9a-f]{8}-|"mtime":\s*"\d{4}-/);
 	assert.equal(config.env.ACCOUNTS.id, accounts.database);
 	assert.equal(config.env.MEDIA.type, "r2");
 	assert.equal(config.env.STUDIO_ORIGIN.value, accounts.studio);
