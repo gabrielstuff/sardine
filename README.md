@@ -95,13 +95,12 @@ npm ci
 export SARDINE_WORKERS_SUBDOMAIN=YOUR_SUBDOMAIN
 export SARDINE_ACCOUNTS_DATABASE=YOUR_D1_DATABASE_ID
 npm run studio:check-build
-node scripts/test-account-worker.mjs
 npx --offline cf deploy --prebuilt --profile YOUR_PROFILE --secrets-file /absolute/path/to/secrets.json
 ```
 
 For the [three-Worker release](#push-and-deploy-an-existing-installation), set `git config --local sardine.accountsDatabase YOUR_D1_DATABASE_ID` and `git config --local sardine.studioSecretsFile /absolute/path/to/secrets.json`. Keep these settings on the release checkout. Run `npm run release` without the exported build variables. An installation can also keep Cloudflare Access on `/library-access` for the operator.
 
-The optional Nuxt server uses `nuxt-auth-utils` for Google OAuth state and a sealed one-day cookie. D1 stores a hash of the stable Google subject on each snapshot reservation. No account row is needed for an empty library. All private reads and writes check the owner. R2 holds the files. A SQLite Durable Object handles each upload, share and cleanup alarm. The test uses two Google identities with identical email addresses, local Workers storage and simulated Google responses.
+The optional Nuxt server uses `nuxt-auth-utils` for Google OAuth state and a sealed one-day cookie. D1 stores a hash of the stable Google subject on each snapshot reservation. No account row is needed for an empty library. All private reads and writes check the owner. R2 holds the files. A SQLite Durable Object handles each upload, share and cleanup alarm. After `cf build`, `npm run studio:check-build` tests the compiled Worker and static assets with [@cloudflare/test-server](https://developers.cloudflare.com/workers/testing/test-server/). Remote bindings are disabled. The account test uses two Google identities with the same email address, local storage and simulated Google responses.
 
 [Workers Free](https://developers.cloudflare.com/workers/platform/pricing/), [D1](https://developers.cloudflare.com/d1/platform/pricing/) and [SQLite Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) include limited daily usage. [R2 Standard](https://developers.cloudflare.com/r2/pricing/) includes 10 GB-months across the account. The default `library` settings reserve up to 2 GB per user and 9 GB in total, based on the maximum file sizes for each snapshot. Account usage elsewhere, operations and storage beyond free allowances can incur charges. Check billing and usage before opening registration.
 

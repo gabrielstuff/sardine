@@ -128,9 +128,6 @@ function release(args) {
 		// gets the authentication server.
 		execFileSync("npm", ["run", "studio:check-build"], { stdio: "inherit", env: studioEnv });
 	}
-	if (accounts) {
-		execFileSync(process.execPath, ["scripts/test-account-worker.mjs"], { stdio: "inherit" });
-	}
 	const builds = new Map([
 		[agentWorker, "agent"],
 		[labWorker, "lab"],

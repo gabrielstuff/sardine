@@ -1,69 +1,53 @@
-// Exercise the compiled Nuxt and Workers code. Only Google's two upstream
-// responses are local fixtures. D1, R2 and SQLite objects run in Miniflare.
+// Use the same build the release command will upload. No production credentials.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Miniflare } from "miniflare";
-import { accountItems, googleLogin, googleLogout } from "../lab/domain/library.mjs";
+import { archiveName, siteDirectory } from "./studio-site.mjs";
+import { mock } from "node:test";
+import { createTestServer } from "@cloudflare/test-server";
+import { bindings } from "cf/config";
+import { accessPath, accountItems, googleLogin, googleLogout } from "../lab/domain/library.mjs";
 
-const worker = ".cloudflare/output/v1/workers/default";
-const config = JSON.parse(readFileSync(worker + "/worker.config.json", "utf8"));
+const { env } = JSON.parse(
+	readFileSync(".cloudflare/output/v1/workers/default/worker.config.json", "utf8"),
+);
 const origin = "https://studio.example";
-const settings = {
-	STUDIO_ORIGIN: origin,
-	NUXT_APP_SECRET: crypto.randomUUID(),
-	NUXT_OAUTH_GOOGLE_CLIENT_ID: "fixture",
-	NUXT_OAUTH_GOOGLE_CLIENT_SECRET: "test-only",
-	NUXT_OAUTH_GOOGLE_REDIRECT_URL: origin + googleLogin,
-};
-const { mainModule } = config.manifest;
-const mf = new Miniflare({
+const settings = env?.ACCOUNTS
+	? {
+			STUDIO_ORIGIN: origin,
+			NUXT_APP_SECRET: crypto.randomUUID(),
+			NUXT_OAUTH_GOOGLE_CLIENT_ID: "fixture",
+			NUXT_OAUTH_GOOGLE_CLIENT_SECRET: "test-only",
+			NUXT_OAUTH_GOOGLE_REDIRECT_URL: origin + googleLogin,
+		}
+	: env?.LIBRARY
+		? { STUDIO_ORIGIN: origin }
+		: {};
+const server = createTestServer({
+	containers: false,
+	remoteBindings: false,
 	workers: [
 		{
-			config: {
-				name: "studio",
-				compatibilityDate: config.compatibilityDate,
-				compatibilityFlags: config.compatibilityFlags,
-				exports: config.exports,
-				manifest: {
-					mainModule,
-					modules: {
-						[mainModule]: {
-							type: "esm",
-							contents: readFileSync(worker + "/bundle/" + mainModule, "utf8"),
-						},
-					},
-				},
-				env: {
-					ACCOUNTS: { type: "d1", id: "accounts" },
-					MEDIA: { type: "r2", name: "media" },
-					...Object.fromEntries(
-						Object.entries(settings).map(([name, value]) => [name, { type: "text", value }]),
-					),
-				},
-			},
-			dev: {
-				outboundService: {
-					type: "fetcher",
-					async handler(request) {
-						if (request.url === "https://oauth2.googleapis.com/token") {
-							const form = new URLSearchParams(await request.text());
-							assert.equal(form.get("client_secret"), "test-only");
-							return Response.json({ access_token: form.get("code") });
-						}
-						assert.equal(request.url, "https://www.googleapis.com/oauth2/v3/userinfo");
-						const sub = request.headers.get("authorization").slice(7);
-						return Response.json({
-							sub,
-							email_verified: sub !== "unverified",
-							email: "same@example.test",
-						});
-					},
-				},
-			},
+			projectDir: ".",
+			envOverrides: Object.fromEntries(
+				Object.entries(settings).map(([name, value]) => [name, bindings.text(value)]),
+			),
 		},
 	],
 });
-const send = (path, init) => mf.dispatchFetch(origin + path, { ...init, redirect: "manual" });
+const send = (path, init) => server.fetch(origin + path, { ...init, redirect: "manual" });
+
+async function googleResponse(input, init) {
+	const request = new Request(input, init);
+	if (request.url === "https://oauth2.googleapis.com/token") {
+		const form = new URLSearchParams(await request.text());
+		assert.equal(form.get("client_secret"), "test-only");
+		return Response.json({ access_token: form.get("code") });
+	}
+	assert.equal(request.url, "https://www.googleapis.com/oauth2/v3/userinfo");
+	const sub = request.headers.get("authorization").slice(7);
+	return Response.json({ sub, email_verified: sub !== "unverified", email: "same@example.test" });
+}
+
 async function login(code) {
 	const start = await send(googleLogin);
 	assert.equal(start.status, 302);
@@ -97,7 +81,8 @@ async function login(code) {
 		call: (path = "", method = "GET", body) => send(accountItems + path, { method, headers, body }),
 	};
 }
-try {
+async function verifyAccounts() {
+	mock.method(globalThis, "fetch", googleResponse);
 	assert.equal((await send(accountItems, { headers: { "x-sardine-library": "1" } })).status, 401);
 	assert.equal((await send("/auth/current")).status, 404);
 	const privacy = await send("/privacy");
@@ -168,14 +153,42 @@ try {
 		403,
 	);
 	const { url } = await (await a.call(path + "/share", "POST")).json();
-	assert.equal(await (await mf.dispatchFetch(url)).text(), video);
+	assert.equal(await (await server.fetch(url)).text(), video);
 	await a.call(path + "/share", "DELETE");
-	assert.equal((await mf.dispatchFetch(url)).status, 404);
+	assert.equal((await server.fetch(url)).status, 404);
 	assert.equal((await a.call(path, "DELETE")).status, 204);
 	assert.deepEqual((await (await a.call()).json()).items, []);
 	const logout = await send(googleLogout, { method: "POST", headers: a.headers });
 	assert.match(logout.headers.get("set-cookie"), /Max-Age=0|Expires=.*1970/i);
 	process.stdout.write("Account isolation, Google callback, storage, sharing and logout passed.\n");
+}
+try {
+	await server.listen();
+	// Use the real static asset router and headers alongside the Worker.
+	for (const [path, file] of [
+		["/", "index.html"],
+		["/lab", "lab.html"],
+		["/" + archiveName, archiveName],
+	]) {
+		const response = await send(path);
+		assert.equal(response.status, 200, path);
+		assert.deepEqual(
+			Buffer.from(await response.arrayBuffer()),
+			readFileSync(siteDirectory + "/" + file),
+			path,
+		);
+	}
+	if (env?.ACCOUNTS) {
+		await verifyAccounts();
+	} else {
+		assert.equal((await send(accountItems)).status, 404);
+		assert.equal((await send(googleLogin)).status, 404);
+	}
+	if (env?.LIBRARY) {
+		assert.equal((await send(accessPath)).status, 401);
+	}
+	process.stdout.write("Studio build output verified with @cloudflare/test-server.\n");
 } finally {
-	await mf.dispose();
+	mock.restoreAll();
+	await server.close();
 }
