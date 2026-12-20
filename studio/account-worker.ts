@@ -85,7 +85,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext) {
 	if (!isAccount(user)) {
 		return denied(401);
 	}
-	const snapshots = exports.AccountSnapshot;
+	const snapshots = "AccountSnapshot" in exports ? exports.AccountSnapshot : undefined;
 	if (!isSnapshotNamespace(snapshots)) {
 		throw new Error("Missing snapshot namespace.");
 	}
