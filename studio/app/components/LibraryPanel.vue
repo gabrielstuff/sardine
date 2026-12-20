@@ -2,12 +2,13 @@
 import { onMounted, onUnmounted, reactive, ref, shallowRef, watch } from "vue";
 import { useRuntimeConfig } from "#app";
 import {
-	connectAccessLibrary,
+	connectSignedLibrary,
+	signOut,
 	connectLibrary,
 	librarySettings,
 	signInRequired,
 } from "../utils/library.js";
-import { accessPath } from "@lab/domain/library.mjs";
+import { accessPath, googleLogin } from "@lab/domain/library.mjs";
 import { readProject } from "@lab/domain/project.mjs";
 
 const props = defineProps({
@@ -27,7 +28,23 @@ const setupGuide =
 	"/blob/main/agent/README.md#use-your-own-cloudflare-account";
 // A portable Studio ZIP on a different origin must stay independent.
 const accessEnabled = config.libraryOrigin === window.location.origin;
-const manual = ref(!accessEnabled);
+const accountsEnabled = config.accountOrigin === window.location.origin;
+const query = new URLSearchParams(window.location.search);
+const personal = ref(accountsEnabled && (!accessEnabled || query.get("library") !== "operator"));
+const manual = ref(!accessEnabled && !accountsEnabled);
+function switchLibrary(google) {
+	disconnect();
+	manual.value = false;
+	personal.value = google;
+	void listSnapshots();
+}
+function endSession() {
+	return run("Signing out…", async () => {
+		await signOut();
+		disconnect();
+		return "Signed out. The current edit stays on this device.";
+	});
+}
 const waitingForLogin = ref(false);
 const command = "npx --offline sardine library --studio " + window.location.origin;
 const library = shallowRef(null);
@@ -111,6 +128,10 @@ async function run(message, task) {
 	} catch (error_) {
 		if (error_ === signInRequired) {
 			disconnect();
+			if (query.get("login") === "failed") {
+				error.value = "Google sign-in did not finish. Please try again.";
+				query.delete("login");
+			}
 			return;
 		}
 		status.value = "";
@@ -133,7 +154,9 @@ function listSnapshots(after) {
 	return run("Loading snapshots…", async () => {
 		const input = code.value.trim();
 		code.value = "";
-		const client = library.value ?? (manual.value ? connectLibrary(input) : connectAccessLibrary());
+		const client =
+			library.value ??
+			(manual.value ? connectLibrary(input) : connectSignedLibrary(personal.value));
 		const page = await client.list(after);
 		library.value = client;
 		if (!after) {
@@ -234,22 +257,38 @@ function remove(id) {
 		>
 		<template #body>
 			<section v-if="!library && !manual" class="library-stack">
-				<h3>Private projects</h3>
+				<h3>{{ personal ? "Your private library" : "Operator library" }}</h3>
 				<p>
-					Sign in to open saved photos and videos. You can still edit and export locally for free.
+					{{
+						personal
+							? "Only your Google account can open your saved projects. Share videos with a link when you choose."
+							: "Open the shared library of the private agent."
+					}}
+					Editing and exporting on this device stay free.
 				</p>
 				<UButton
 					id="library-sign-in"
-					:href="accessPath"
+					:href="personal ? googleLogin : accessPath"
 					external
 					:target="keepEditor ? '_blank' : '_self'"
 					rel="noopener"
 					icon="i-lucide-lock-keyhole"
 					:disabled="busy"
 					@click="waitingForLogin = keepEditor"
-					>Sign in with Cloudflare</UButton
+					>{{ personal ? "Sign in with Google" : "Sign in with Cloudflare" }}</UButton
 				>
 				<p v-if="keepEditor">Return to this tab after sign-in to keep editing your project.</p>
+				<a v-if="personal" href="/privacy" class="underline" target="_blank" rel="noopener"
+					>Privacy and storage</a
+				>
+				<UButton
+					v-if="accessEnabled && accountsEnabled"
+					color="neutral"
+					variant="outline"
+					:disabled="busy"
+					@click="switchLibrary(!personal)"
+					>{{ personal ? "Open operator library" : "Back to my library" }}</UButton
+				>
 				<UButton
 					id="library-use-code"
 					color="neutral"
@@ -268,7 +307,7 @@ function remove(id) {
 				@submit.prevent="code.trim() && listSnapshots()"
 			>
 				<UButton
-					v-if="accessEnabled"
+					v-if="accessEnabled || accountsEnabled"
 					type="button"
 					color="neutral"
 					variant="link"
@@ -277,7 +316,7 @@ function remove(id) {
 						manual = false;
 						listSnapshots();
 					"
-					>Back to Cloudflare sign-in</UButton
+					>Back to sign-in</UButton
 				>
 				<h3>Connect your Cloudflare R2 library</h3>
 				<p>
@@ -325,7 +364,9 @@ function remove(id) {
 			<section v-else class="library-stack">
 				<div class="library-row">
 					<UIcon name="i-lucide-cloud-check" class="text-primary" />
-					<p class="flex-1">{{ library.access ? "Cloudflare Access" : library.origin }}</p>
+					<p class="flex-1">
+						{{ library.email || (library.access ? "Operator library" : library.origin) }}
+					</p>
 					<UButton
 						v-if="!library.access"
 						id="library-disconnect"
@@ -335,6 +376,16 @@ function remove(id) {
 						:disabled="busy"
 						@click="disconnect"
 						>Disconnect</UButton
+					>
+					<UButton
+						v-else-if="library.email"
+						id="google-sign-out"
+						color="neutral"
+						variant="outline"
+						size="sm"
+						:disabled="busy"
+						@click="endSession"
+						>Sign out</UButton
 					>
 					<details v-else>
 						<summary class="cursor-pointer">Sign out</summary>
@@ -353,6 +404,14 @@ function remove(id) {
 						>
 					</details>
 				</div>
+				<UButton
+					v-if="library.access && accessEnabled && accountsEnabled"
+					color="neutral"
+					variant="link"
+					:disabled="busy"
+					@click="switchLibrary(!personal)"
+					>{{ personal ? "Open operator library" : "Back to my library" }}</UButton
+				>
 				<form class="library-card library-stack" @submit.prevent="saveSnapshot">
 					<h3>Save a snapshot</h3>
 					<div class="library-fields">

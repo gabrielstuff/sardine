@@ -4,7 +4,8 @@ import { useRuntimeConfig } from "#app";
 import { useFilm, filmstrip } from "../composables/useFilm.js";
 import { useProject, examples, photoTypes } from "../composables/useProject.js";
 import { studio, fps, dimensions, draftFilm } from "@lab/domain/studio.mjs";
-const source = useRuntimeConfig().public.source;
+const { source, accountOrigin } = useRuntimeConfig().public;
+const accountsEnabled = accountOrigin === window.location.origin;
 const {
 	project,
 	composition,
@@ -411,7 +412,8 @@ watch(
 					<UIcon name="i-lucide-shield-check" />Local until you save to Library
 				</div>
 				<div class="line">
-					<a :href="source" target="_blank" rel="noopener">GitHub</a
+					<a v-if="accountsEnabled" href="/privacy" target="_blank" rel="noopener">Privacy</a
+					><a :href="source" target="_blank" rel="noopener">GitHub</a
 					><a :href="source + '#host-studio-on-cloudflare'" target="_blank" rel="noopener"
 						>Host your own</a
 					><a href="/licenses.txt" target="_blank" rel="noopener">Licences</a

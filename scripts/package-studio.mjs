@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { unzipSync, zipSync } from "fflate";
 import { siteFiles, archiveName, bundleFiles } from "./studio-site.mjs";
-import { accessBuild } from "./library-access.mjs";
+import { accessBuild, accountBuild } from "./library-access.mjs";
 
 const read = (name) => readFileSync(name, "utf8");
 const git = (...args) =>
@@ -30,12 +30,19 @@ function sourceUrl() {
 
 // Both the Cloudflare build and the portable ZIP use this exact static client.
 export function buildStudio() {
+	const accounts = accountBuild();
+	if (accounts) {
+		execFileSync(process.execPath, ["node_modules/nuxt/bin/nuxt.mjs", "build", "studio/auth"], {
+			stdio: "inherit",
+		});
+	}
 	execFileSync(process.execPath, ["node_modules/nuxt/bin/nuxt.mjs", "generate", "studio"], {
 		stdio: "inherit",
 		env: {
 			...process.env,
 			NITRO_PRESET: "static",
 			NUXT_PUBLIC_SOURCE: sourceUrl(),
+			NUXT_PUBLIC_ACCOUNT_ORIGIN: accounts?.studio ?? "",
 			NUXT_PUBLIC_LIBRARY_ORIGIN: accessBuild(process.env)?.studio ?? "",
 		},
 	});

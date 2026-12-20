@@ -19,3 +19,7 @@ export function libraryOrigin(input) {
 	}
 	return url.origin;
 }
+
+export const accountItems = "/api/library";
+export const googleLogin = "/auth/google";
+export const googleLogout = "/auth/logout";

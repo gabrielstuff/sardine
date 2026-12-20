@@ -6,13 +6,13 @@ Deploy your own Studio on the Cloudflare Free plan. Videos render in the browser
 
 [Make your first video](https://sardine-lab.echo-null.workers.dev/) · [Download Studio for Cloudflare](https://sardine-lab.echo-null.workers.dev/sardine-studio.zip) · [Contribute](CONTRIBUTING.md)
 
-Sardine is an MIT-licensed toolkit for making short videos. Open Studio in desktop Chrome, press **Export MP4** and play the result. Your device draws the frames and encodes the file. The hosted Studio needs no account.
+Sardine is an MIT-licensed toolkit for making short videos. Open Studio in desktop Chrome, press **Export MP4** and play the result. Your device draws the frames and encodes the file. Editing and exporting work without an account. Sign in with Google to keep private snapshots across devices.
 
 | Goal                    | Start here                                                                  | Requirements                                                   |
 | ----------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Make a film             | [Studio](https://sardine-lab.echo-null.workers.dev/)                        | Browser with H.264 encoding. AAC is optional for silent films. |
 | Host your own Studio    | [Deploy Studio](#host-studio-on-cloudflare)                                 | Free Cloudflare account                                        |
-| Work across devices     | [Optional media library](#save-a-project-in-r2)                             | Private Sardine agent with R2                                  |
+| Work across devices     | [Optional media library](#save-a-project-in-r2)                             | Google sign-in, D1 and R2                                      |
 | Automate local renders  | [Agent setup](#connect-your-agent)                                          | Node.js and FFmpeg                                             |
 | Run private server jobs | [Private Cloudflare setup](agent/README.md#use-your-own-cloudflare-account) | Workers Paid, R2 and Docker for deployment                     |
 
@@ -75,7 +75,39 @@ Use the printed HTTPS address to try an export. The command stages only public a
 
 ## Save a project in R2
 
-Studio works free without a library. To save across devices, [set up a private agent](agent/README.md#use-your-own-cloudflare-account) with Workers Paid and R2. The Deploy button and ZIP install Studio alone.
+Select **Library → Sign in with Google**. Check the email above **Save a snapshot**. Set a name and a retention period. Export first to include the MP4. Select **Save snapshot** and wait for confirmation. On another device, sign in with the same Google account and select **Preview** or **Open**. If sign-in opens a new tab, return to your original tab to keep your edits.
+
+**Share MP4** gives anyone with the link access to that video for up to 24 hours. **Revoke link** stops future access. **Sign out** ends this browser session. Close the editor to remove the current edit from the screen.
+
+The [operator library](#open-the-operator-library) remains separate. Switching Google accounts never grants access to the agent's media. To move one of your own projects, open it in the operator library, return to your personal library and save a new snapshot.
+
+### Host private Google libraries
+
+The public Deploy button and ZIP install the static editor. To add accounts, use the repository. This setup runs without the agent or Containers.
+
+1. Choose a Worker name in `cloudflare.publicLabWorker` in `sardine.config.json`. Set up your workers.dev subdomain. Enable R2 and create a fresh D1 database. Keep one dedicated database and private R2 bucket per deployment. The CLI provisions the bucket. Studio creates its D1 table and index on first use.
+2. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a Web application client. Use the exact redirect URI `https://WORKER.SUBDOMAIN.workers.dev/auth/google`. Configure your support address, Studio homepage and `/privacy` page. Review the policy for your installation. Set the audience and publish the app when ready.
+3. Create a private JSON file **outside the repository**. Set `NUXT_APP_SECRET` to a new random value (for example, the output of `openssl rand -hex 32`). Add `NUXT_OAUTH_GOOGLE_CLIENT_ID` and `NUXT_OAUTH_GOOGLE_CLIENT_SECRET`. Keep this file private and stable. Changing the app secret ends existing sessions.
+4. From the repository root, build and test. Verify the Worker name and profile before deploying. Use a new Worker or one that you intend to replace.
+
+```sh
+npm ci
+export SARDINE_WORKERS_SUBDOMAIN=YOUR_SUBDOMAIN
+export SARDINE_ACCOUNTS_DATABASE=YOUR_D1_DATABASE_ID
+npm run studio:check-build
+node scripts/test-account-worker.mjs
+npx --offline cf deploy --prebuilt --profile YOUR_PROFILE --secrets-file /absolute/path/to/secrets.json
+```
+
+For the [three-Worker release](#push-and-deploy-an-existing-installation), set `git config --local sardine.accountsDatabase YOUR_D1_DATABASE_ID` and `git config --local sardine.studioSecretsFile /absolute/path/to/secrets.json`. Keep these settings on the release checkout. Run `npm run release` without the exported build variables. An installation can also keep Cloudflare Access on `/library-access` for the operator.
+
+The optional Nuxt server uses `nuxt-auth-utils` for Google OAuth state and a sealed one-day cookie. D1 stores a hash of the stable Google subject on each snapshot reservation. No account row is needed for an empty library. All private reads and writes check the owner. R2 holds the files. A SQLite Durable Object handles each upload, share and cleanup alarm. The test uses two Google identities with identical email addresses, local Workers storage and simulated Google responses.
+
+[Workers Free](https://developers.cloudflare.com/workers/platform/pricing/), [D1](https://developers.cloudflare.com/d1/platform/pricing/) and [SQLite Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) include limited daily usage. [R2 Standard](https://developers.cloudflare.com/r2/pricing/) includes 10 GB-months across the account. The default `library` settings reserve up to 2 GB per user and 9 GB in total, based on the maximum file sizes for each snapshot. Account usage elsewhere, operations and storage beyond free allowances can incur charges. Check billing and usage before opening registration.
+
+### Open the operator library
+
+Select **Open operator library** when shown. This option requires a [private agent](agent/README.md#use-your-own-cloudflare-account) with Workers Paid and R2. All authorized operators can access this single library.
 
 1. With [Cloudflare Access configured](agent/README.md#sign-in-from-a-phone), select **Library → Sign in with Cloudflare** or bookmark `/library-access` on your Studio. If sign-in opens a new tab, return to the original tab to keep your edits. For a code instead, select **Use a library code** if shown, then **Copy command**. Run it in the project folder with the [agent environment variables](agent/README.md#connect-studio-to-r2) set. Paste the complete line into **Library code** and select **Connect**. Keep the code private. It grants access to the whole library for one hour.
 2. Set **Project name** and **Keep (days)**. Select **Save snapshot** to upload settings, filenames and resized photo copies. Export first to include the MP4 (up to 95 MB). The default retention period is 30 days.

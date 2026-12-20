@@ -191,6 +191,8 @@ Other clients can use the same endpoint with a bearer from their own secret stor
 
 ## Sign in from a phone
 
+For separate personal accounts, use [Google libraries](../README.md#host-private-google-libraries). Select **Open operator library** to reach Cloudflare Access when both methods are active.
+
 This option connects one trusted operator to one existing R2 library. Every allowed identity can read, share and delete **all** snapshots. Use a separate installation if another person needs a separate library.
 
 1. Deploy the private agent and Studio in the same account. In [Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/), create a self-hosted application for the Studio hostname and the path `/library-access`. Protect this path and its children. Leave the site root public.

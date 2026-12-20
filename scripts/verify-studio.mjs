@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { deployment } from "./deployment-settings.mjs";
-import { accessBuild } from "./library-access.mjs";
+import { accessBuild, accountBuild } from "./library-access.mjs";
 import { verifyStudioArchive } from "./package-studio.mjs";
 import { archiveName, siteDirectory, siteFiles } from "./studio-site.mjs";
 
@@ -14,6 +14,24 @@ assert.deepEqual(readdirSync(output).sort(), ["config.json", "workers"]);
 assert.deepEqual(readdirSync(join(output, "workers")), ["default"]);
 const config = JSON.parse(readFileSync(join(worker, "worker.config.json"), "utf8"));
 const access = accessBuild(process.env);
+const accounts = accountBuild();
+if (accounts) {
+	assert.equal(config.env.ACCOUNTS.id, accounts.database);
+	assert.equal(config.env.MEDIA.type, "r2");
+	assert.equal(config.env.STUDIO_ORIGIN.value, accounts.studio);
+	assert.equal(config.env.NUXT_OAUTH_GOOGLE_REDIRECT_URL.value, accounts.redirect);
+	for (const key of [
+		"NUXT_APP_SECRET",
+		"NUXT_OAUTH_GOOGLE_CLIENT_ID",
+		"NUXT_OAUTH_GOOGLE_CLIENT_SECRET",
+	]) {
+		assert.equal(config.env[key].type, "secret");
+	}
+	assert.equal(config.exports.AccountSnapshot.storage, "sqlite");
+	if (!access) {
+		assert.equal(config.env.LIBRARY, undefined);
+	}
+}
 if (access) {
 	assert.equal(config.name, deployment.publicLabWorker);
 	assert.deepEqual(config.env.LIBRARY, {
@@ -30,7 +48,7 @@ if (access) {
 			"cf-access-jwt-assertion",
 		),
 	);
-} else {
+} else if (!accounts) {
 	assert.deepEqual(readdirSync(worker).sort(), ["assets", "worker.config.json"]);
 	assert.deepEqual(config, {
 		name: deployment.publicLabWorker,

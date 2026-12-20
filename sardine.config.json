@@ -68,7 +68,9 @@
 		"defaultDays": 30,
 		"maxDays": 365,
 		"shareHours": 24,
-		"pageSize": 12
+		"pageSize": 12,
+		"accountStorageBytes": 2000000000,
+		"totalStorageBytes": 9000000000
 	},
 	"portrait": {
 		"sceneIds": ["metro", "data", "reef", "engine", "type", "sound"],

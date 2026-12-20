@@ -6,13 +6,26 @@ import { accessPath, accessItems } from "../lab/domain/library.mjs";
 function accessKeys(issuer) {
 	return createRemoteJWKSet(new URL("/cdn-cgi/access/certs", issuer));
 }
-const privateHeaders = {
+export const privateHeaders = {
 	"cache-control": "private, no-store",
 	"x-content-type-options": "nosniff",
 	"referrer-policy": "no-referrer",
 };
-function denied(status) {
+export function denied(status) {
 	return new Response(null, { status, headers: privateHeaders });
+}
+
+export function libraryRequestFor(target, request) {
+	const upstream = new Request(target, request);
+	// Never forward the browser's Access cookie, assertion or bearer token.
+	const headerNames = [...upstream.headers.keys()];
+	for (const name of headerNames) {
+		if (!["content-length", "content-type", "range"].includes(name)) {
+			upstream.headers.delete(name);
+		}
+	}
+
+	return upstream;
 }
 
 export function libraryGateway(keysFor = accessKeys) {
@@ -64,20 +77,13 @@ export function libraryGateway(keysFor = accessKeys) {
 		if (login) {
 			return new Response(null, {
 				status: 303,
-				headers: { ...privateHeaders, location: "/?library" },
+				headers: { ...privateHeaders, location: env.ACCOUNTS ? "/?library=operator" : "/?library" },
 			});
 		}
 		const target = new URL(env.AGENT_ORIGIN);
 		target.pathname = "/library" + url.pathname.slice(accessItems.length);
 		target.search = url.search;
-		const upstream = new Request(target, request);
-		// Never forward the browser's Access cookie, assertion or bearer token.
-		const headerNames = [...upstream.headers.keys()];
-		for (const name of headerNames) {
-			if (!["content-length", "content-type", "range"].includes(name)) {
-				upstream.headers.delete(name);
-			}
-		}
+		const upstream = libraryRequestFor(target, request);
 		const result = await env.LIBRARY.fetch(upstream);
 		const response = new Response(result.body, result);
 		for (const [name, value] of Object.entries(privateHeaders)) {

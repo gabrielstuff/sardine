@@ -19,7 +19,7 @@ Use the Sardine MCP tools. Start with `sardine_catalog` to see the available sce
 
 - On the cloud agent, call `sardine_library_list`. Follow `cursor` for more results. Confirm the selected snapshot from the user's request. Pass its ID as `snapshotId` to `sardine_library_import`. Use the returned movie ID for review and rendering. Import copies photos into the persistent agent cache. Snapshot deletion and expiry leave these copies intact.
 - To return a rendered Studio album to the library, call `sardine_library_save` with movie `id`, `name` and optional `days` (default 30). Keep the original Studio shots, dimensions and frame rate. Keep or mute the score. Studio rejects edits it cannot rebuild. The snapshot stays private. Share an MP4 only with explicit authorization.
-- For browser access, use **Library → Sign in with Cloudflare** when available. Otherwise use **Copy command** under **Library**. Keep any code in the trusted Studio tab. Never request tokens or access codes in chat. See `agent/README.md` for setup and retention.
+- Personal Google libraries use **Library → Sign in with Google**. The agent cannot list or change them. For the shared agent library, select **Open operator library** when shown and then **Sign in with Cloudflare**. Otherwise use **Copy command** under **Library**. Keep any code in the trusted Studio tab. Never request tokens or access codes in chat. See `agent/README.md` for setup and retention.
 
 ## Plan the story
 

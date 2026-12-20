@@ -1,4 +1,10 @@
-import { accessItems, libraryOrigin, librarySettings } from "@lab/domain/library.mjs";
+import {
+	accountItems,
+	googleLogout,
+	accessItems,
+	libraryOrigin,
+	librarySettings,
+} from "@lab/domain/library.mjs";
 import { readProject } from "@lab/domain/project.mjs";
 
 export { librarySettings };
@@ -22,8 +28,19 @@ async function photoBlob(bitmap) {
 
 export const signInRequired = new Error("Sign in to access the library.");
 
-export function connectAccessLibrary() {
-	return libraryClient(window.location.origin, accessItems);
+export function connectSignedLibrary(personal) {
+	return libraryClient(window.location.origin, personal ? accountItems : accessItems);
+}
+export async function signOut() {
+	const response = await fetch(googleLogout, {
+		method: "POST",
+		headers: { "X-Sardine-Library": "1" },
+		redirect: "error",
+		credentials: "same-origin",
+	});
+	if (!response.ok) {
+		throw Error("Could not sign out. Retry.");
+	}
 }
 
 export function connectLibrary(code) {
@@ -37,6 +54,8 @@ export function connectLibrary(code) {
 
 function libraryClient(origin, base, token) {
 	const access = !token;
+	let account;
+	const headers = access ? { "X-Sardine-Library": "1" } : { Authorization: "Bearer " + token };
 	async function request(path, method = "GET", body) {
 		const response = await fetch(base + path, {
 			method,
@@ -44,7 +63,7 @@ function libraryClient(origin, base, token) {
 			credentials: access ? "same-origin" : "omit",
 			redirect: access ? "manual" : "error",
 			cache: "no-store",
-			headers: access ? { "X-Sardine-Library": "1" } : { Authorization: "Bearer " + token },
+			headers,
 			signal: AbortSignal.timeout(120_000),
 		});
 		if (access && (response.type === "opaqueredirect" || [401, 403].includes(response.status))) {
@@ -63,7 +82,20 @@ function libraryClient(origin, base, token) {
 	return {
 		origin,
 		access,
-		list: (cursor) => json(cursor ? "?cursor=" + encodeURIComponent(cursor) : ""),
+		get email() {
+			return account?.email;
+		},
+		async list(cursor) {
+			const page = await json(cursor ? "?cursor=" + encodeURIComponent(cursor) : "");
+			if (base === accountItems) {
+				if (!page.account?.login) {
+					throw signInRequired;
+				}
+				account = page.account;
+				headers["X-Sardine-Login"] = account.login;
+			}
+			return page;
+		},
 		remove,
 		async save({ name, days, project, photos, videoUrl }, progress) {
 			const video = videoUrl ? await (await fetch(videoUrl)).blob() : null;

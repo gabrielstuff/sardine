@@ -14,7 +14,11 @@ export default defineNuxtConfig({
 	compatibilityDate: formatDate(deployment.compatibilityDate),
 	buildId: "studio",
 	runtimeConfig: {
-		public: { source: "https://github.com/gabrielstuff/sardine", libraryOrigin: "" },
+		public: {
+			source: "https://github.com/gabrielstuff/sardine",
+			libraryOrigin: "",
+			accountOrigin: "",
+		},
 	},
 	ssr: false,
 	$development: { dir: { public: "../" + labDevDirectory } },

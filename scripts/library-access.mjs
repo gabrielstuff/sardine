@@ -1,6 +1,26 @@
 import { deployment } from "./deployment-settings.mjs";
 
 const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const studioOrigin = (subdomain) =>
+	"https://" + deployment.publicLabWorker + "." + subdomain + ".workers.dev";
+
+export function accountBuild(
+	{ SARDINE_ACCOUNTS_DATABASE: database, SARDINE_WORKERS_SUBDOMAIN: subdomain } = process.env,
+) {
+	if (!database) {
+		return null;
+	}
+	if (
+		!subdomain ||
+		!label.test(subdomain) ||
+		!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(database)
+	) {
+		throw Error("Set the D1 database ID and Workers subdomain for Google sign-in.");
+	}
+	const studio = studioOrigin(subdomain);
+	return { database: String(database), studio, redirect: studio + "/auth/google" };
+}
+
 export function accessBuild(
 	{
 		SARDINE_ACCESS_TEAM: team,
@@ -24,7 +44,7 @@ export function accessBuild(
 	return {
 		issuer: "https://" + team + ".cloudflareaccess.com",
 		audience,
-		studio: host(deployment.publicLabWorker),
+		studio: studioOrigin(subdomain),
 		agent: host(deployment.agentWorker),
 	};
 }

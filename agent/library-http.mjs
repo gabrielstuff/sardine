@@ -58,7 +58,7 @@ async function video(bucket, entry, request) {
 	return object ? new Response(object.body, init) : missing();
 }
 
-export async function libraryRoute(request, bucket, itemFor) {
+export async function libraryRoute(request, bucket, itemFor, list = listItems) {
 	const url = new URL(request.url);
 	const [, , id, action, ...extra] = url.pathname.split("/");
 	const { method } = request;
@@ -67,7 +67,7 @@ export async function libraryRoute(request, bucket, itemFor) {
 	}
 	if (!id && !action) {
 		if (method === "GET") {
-			return Response.json(await listItems(bucket, url.searchParams.get("cursor") || undefined));
+			return Response.json(await list(bucket, url.searchParams.get("cursor") || undefined));
 		}
 		if (method === "POST") {
 			const size = Number(request.headers.get("content-length"));
@@ -76,7 +76,13 @@ export async function libraryRoute(request, bucket, itemFor) {
 			}
 			const key = newItemId();
 			try {
-				await itemFor(key).begin(key, await request.json());
+				const result = await itemFor(key).begin(key, await request.json());
+				if (result === false) {
+					return new Response(
+						"Library storage limit reached. Delete an older snapshot or contact the operator.",
+						{ status: 507 },
+					);
+				}
 			} catch {
 				return new Response("Check the project and its retention period.", { status: 400 });
 			}

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { workerInventory } from "./studio-site.mjs";
 import { deployment } from "./deployment-settings.mjs";
-import { accessBuild } from "./library-access.mjs";
+import { accessBuild, accountBuild } from "./library-access.mjs";
 
 const { agentWorker, labWorker, publicLabWorker } = deployment;
 const names = [agentWorker, labWorker, publicLabWorker];
@@ -65,6 +65,14 @@ function release(args) {
 	const studioEnv = {
 		...process.env,
 		SARDINE_WORKERS_SUBDOMAIN: subdomain,
+		SARDINE_ACCOUNTS_DATABASE: git(
+			"config",
+			"--local",
+			"--default",
+			"",
+			"--get",
+			"sardine.accountsDatabase",
+		),
 		SARDINE_ACCESS_TEAM: git("config", "--local", "--default", "", "--get", "sardine.accessTeam"),
 		SARDINE_ACCESS_AUDIENCE: git(
 			"config",
@@ -76,6 +84,20 @@ function release(args) {
 		),
 	};
 	const access = accessBuild(studioEnv);
+	const accounts = accountBuild(studioEnv);
+	const secretsFile =
+		accounts && git("config", "--local", "--default", "", "--get", "sardine.studioSecretsFile");
+	if (secretsFile) {
+		const secrets = JSON.parse(readFileSync(secretsFile, "utf8"));
+		if (
+			secrets.NUXT_APP_SECRET?.length < 32 ||
+			!secrets.NUXT_APP_SECRET ||
+			!secrets.NUXT_OAUTH_GOOGLE_CLIENT_ID ||
+			!secrets.NUXT_OAUTH_GOOGLE_CLIENT_SECRET
+		) {
+			throw Error("Check the Studio secrets file.");
+		}
+	}
 	const cli = resolve("node_modules/.bin/cf");
 	function cloudflare(cwd, command, capture = false) {
 		return execFileSync(cli, [...command, "--profile", profile], {
@@ -101,10 +123,13 @@ function release(args) {
 	]) {
 		execFileSync("npm", command, { stdio: "inherit" });
 	}
-	if (access) {
-		// Check the public button build first. Only the operator's deployment
-		// gets the authenticated Worker and private service binding.
+	if (access || accounts) {
+		// Check the public button build first. Only the configured deployment
+		// gets the authentication server.
 		execFileSync("npm", ["run", "studio:check-build"], { stdio: "inherit", env: studioEnv });
+	}
+	if (accounts) {
+		execFileSync(process.execPath, ["scripts/test-account-worker.mjs"], { stdio: "inherit" });
 	}
 	const builds = new Map([
 		[agentWorker, "agent"],
@@ -130,7 +155,8 @@ function release(args) {
 		runGit: git,
 		deploy() {
 			for (const dir of builds.values()) {
-				cloudflare(dir, ["deploy", "--prebuilt", "--tag", commit]);
+				const options = dir === "." && secretsFile ? ["--secrets-file", secretsFile] : [];
+				cloudflare(dir, ["deploy", "--prebuilt", "--tag", commit, ...options]);
 			}
 		},
 	});
