@@ -1,4 +1,3 @@
-import { getUserSession } from "#imports/server";
 import { defineHandler } from "nuxt/server";
 import { ownerKey } from "~~/owner";
 export default defineHandler(async (event) => {

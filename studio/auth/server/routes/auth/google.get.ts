@@ -1,4 +1,3 @@
-import { defineOAuthGoogleEventHandler, replaceUserSession } from "#imports/server";
 import { sendRedirect } from "nuxt/server";
 import { ownerKey } from "~~/owner";
 
