@@ -1,3 +1,4 @@
+import type { Scene } from "../domain/scene.ts";
 import type { Pen } from "../domain/surface.ts";
 import {
 	ease,
@@ -155,9 +156,10 @@ function drawCityRoute(context: Pen, time: number, section: number) {
 }
 
 export default {
+	acceleratedCanvasMinWidth: 720,
 	title: "The night line",
 	style: "3D route",
 	episode,
 	draw: drawCityRoute,
 	music: arpeggio({ rootMidi: 50, stride: 1 }),
-};
+} satisfies Scene;

@@ -1,3 +1,4 @@
+import type { Scene } from "../domain/scene.ts";
 import type { Pen } from "../domain/surface.ts";
 import {
 	ease,
@@ -145,9 +146,10 @@ function drawDive(context: Pen, time: number, section: number) {
 }
 
 export default {
+	acceleratedCanvasMinWidth: 1080,
 	title: "Into the blue",
 	style: "Pixel story",
 	episode,
 	draw: drawDive,
 	music: arpeggio({ rootMidi: 48, stride: 3 }),
-};
+} satisfies Scene;

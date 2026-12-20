@@ -19,6 +19,10 @@ npm run lab:verify -- out/browser out/native
 
 The browser test uses an installed Chrome via Playwright. Set `CHROME_CHANNEL` for another compatible installation. The local encoder needs FFmpeg with libx264. Verification also needs ffprobe. The Node path measures process CPU plus FFmpeg CPU. A Linux cgroup counter can include other processes on a shared host.
 
+Run `npm run lab:browser -- --benchmark` after building the Lab. Chrome times three exports of each scene at the default resolution. Three more tabs then export each scene concurrently. The test compares complete MP4 files by SHA-256 and fails on a mismatch. See `out/browser/results.json` for the individual times and median in milliseconds. Use `--benchmark --width 720` for the smaller preset. These results go to `out/browser/720/`. Use the same computer, browser and encoder for comparisons. Different graphics drivers can change the pixels.
+
+New scenes use the same canvas settings as the Studio export by default. A scene can set `acceleratedCanvasMinWidth` to let the browser accelerate drawing at or above a measured output width. Metro starts at 720 pixels and Reef at 1080. The renderer selects this once per export. Test repeatability under load before changing a threshold.
+
 Pick one scene with `npm run lab:server -- reef`. Find every available ID in `portrait.sceneIds` in [sardine.config.json](../sardine.config.json). The static bundle goes into `out/sardine-lab/`. Serve that directory on localhost or HTTPS. Use the [Studio upload guide](../README.md#host-studio-on-cloudflare) for a public installation. Studio opens at the site root. The six demo scenes remain available at `/?lab`.
 
 ## Add or remove a scene

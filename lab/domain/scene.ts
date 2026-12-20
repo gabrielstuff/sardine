@@ -11,6 +11,7 @@ export interface Scene {
 	episode: string;
 	title: string;
 	style: string;
+	acceleratedCanvasMinWidth?: number;
 	draw: (context: Pen, time: number, section: number) => void;
 	music: (play: Note, section: number) => void;
 }

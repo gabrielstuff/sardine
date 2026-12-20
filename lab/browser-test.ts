@@ -3,14 +3,31 @@ import { verifyStudioArchive } from "../scripts/package-studio.ts";
 import { siteDirectory } from "../scripts/studio-site.ts";
 import { checkStudio } from "./studio-browser-test.ts";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
+import { parseArgs } from "node:util";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
+import type { Page } from "playwright-core";
 import { films, frames, fps } from "./films.ts";
 import { resolutions, defaultResolution } from "./domain/render-settings.ts";
-const allSizes = process.argv.includes("--all-sizes");
-const supplied = process.argv.slice(2).find((arg) => arg !== "--all-sizes");
-const target = supplied ? "out/hosted" : "out/browser";
+const { values, positionals } = parseArgs({
+	options: {
+		"all-sizes": { type: "boolean" },
+		benchmark: { type: "boolean" },
+		width: { type: "string" },
+	},
+	allowPositionals: true,
+});
+const allSizes = values["all-sizes"] ?? false;
+const [supplied] = positionals;
+const passes = values.benchmark ? 3 : 1;
+const selectedWidth = values.width ?? String(defaultResolution.width);
+const resolution = resolutions.find((size) => String(size.width) === selectedWidth);
+assert.ok(resolution, "Select a configured portrait width");
+const { width, height } = resolution;
+const directory = supplied ? "out/hosted" : "out/browser";
+const target = resolution === defaultResolution ? directory : directory + "/" + width;
 await mkdir(target, { recursive: true });
 const entries = supplied ? null : verifyStudioArchive(siteDirectory);
 const server = createServer((req, res) => {
@@ -58,14 +75,15 @@ const browser = await chromium.launch({
 	headless: true,
 });
 try {
-	const editor = await browser.newPage({
+	const context = await browser.newContext({
 		viewport: { width: 1280, height: 910 },
 		acceptDownloads: true,
 	});
+	const editor = await context.newPage();
 	const errors: Array<string> = [],
 		network: Array<[string, string]> = [];
 	editor.on("pageerror", (error) => errors.push(String(error)));
-	editor.context().on("request", (r) => {
+	context.on("request", (r) => {
 		if (r.url().startsWith("http")) {
 			network.push([r.method(), r.url()]);
 		}
@@ -142,7 +160,7 @@ try {
 		await editor.locator("#sequence button").first().getAttribute("aria-current"),
 		"true",
 	);
-	const openingLab = editor.context().waitForEvent("page");
+	const openingLab = context.waitForEvent("page");
 	await editor.locator("#studio-link").click();
 	const page = await openingLab;
 	page.on("pageerror", (error) => errors.push(String(error)));
@@ -157,12 +175,12 @@ try {
 	await page.waitForFunction(() => Number(document.querySelector("input")?.value) > 3);
 	await page.getByLabel("Pause preview").click();
 	await page.screenshot({ path: target + "/lab.png", fullPage: true });
-	const reports = [];
-	for (const film of films) {
-		await page.locator('[data-id="' + film.id + '"]').click();
+	await page.locator("select").selectOption(selectedWidth);
+	async function exportScene(tab: Page, id: string, destination?: string) {
+		await tab.locator('[data-id="' + id + '"]').click();
 		const requests = network.length;
-		await page.locator("#render").click();
-		await page.waitForFunction(
+		await tab.locator("#render").click();
+		await tab.waitForFunction(
 			() => document.querySelector<HTMLButtonElement>("#render")?.disabled === false,
 			null,
 			{
@@ -170,30 +188,66 @@ try {
 			},
 		);
 		assert.equal(
-			await page.locator("#files a").count(),
+			await tab.locator("#files a").count(),
 			2,
-			await page.locator("#status").innerText(),
+			await tab.locator("#status").innerText(),
 		);
-		await page.waitForFunction(() => (document.querySelector("video")?.readyState ?? 0) >= 2);
+		await tab.waitForFunction(() => (document.querySelector("video")?.readyState ?? 0) >= 2);
 		assert.equal(network.length, requests, "Unexpected network call during render");
-		for (const [index, suffix] of ["mp4", "json"].entries()) {
-			const promise = page.waitForEvent("download");
-			await page.locator("#files a").nth(index).click();
-			const download = await promise;
-			await download.saveAs(target + "/" + film.id + "." + suffix);
+		async function downloadFile(index: number, extension: string) {
+			const pending = tab.waitForEvent("download");
+			await tab.locator("#files a").nth(index).click();
+			const download = await pending;
+			if (destination) {
+				await download.saveAs(destination + "/" + id + "." + extension);
+			}
+			return download.path();
 		}
+		const movie = await readFile(await downloadFile(0, "mp4"));
 		const report = renderStats.parse(
-			JSON.parse(await readFile(target + "/" + film.id + ".json", "utf8")),
+			JSON.parse(await readFile(await downloadFile(1, "json"), "utf8")),
 		);
-		assert.equal(report.film, film.id);
+		assert.equal(report.film, id);
 		assert.equal(report.frames, frames);
 		assert.equal(report.fps, fps);
-		assert.equal(report.width, defaultResolution.width);
-		assert.equal(report.height, defaultResolution.height);
-		assert.equal(report.bytes, (await readFile(target + "/" + film.id + ".mp4")).byteLength);
+		assert.equal(report.width, width);
+		assert.equal(report.height, height);
+		assert.equal(report.bytes, movie.byteLength);
 		assert.equal(report.cloudRenderUsd, 0);
-		reports.push(report);
-		process.stdout.write(JSON.stringify(report) + "\n");
+		return { ...report, sha256: createHash("sha256").update(movie).digest("hex") };
+	}
+	const reports = [];
+	for (const film of films) {
+		const report = await exportScene(page, film.id, target);
+		const samplesMs = [report.elapsedMs];
+		for (let pass = 1; pass < passes; pass++) {
+			const repeat = await exportScene(page, film.id);
+			assert.equal(repeat.sha256, report.sha256, film.id + " MP4 changed on pass " + (pass + 1));
+			samplesMs.push(repeat.elapsedMs);
+		}
+		const medianMs = samplesMs.toSorted((a, b) => a - b)[Math.floor(passes / 2)];
+		const result = { ...report, samplesMs, medianMs };
+		reports.push(result);
+		process.stdout.write(JSON.stringify(result) + "\n");
+	}
+	if (values.benchmark) {
+		// Stress the same frame paths after timing so contention cannot skew the median.
+		const tabs = await Promise.all(
+			Array.from({ length: passes }, async () => {
+				const tab = await context.newPage();
+				tab.on("pageerror", (error) => errors.push(String(error)));
+				await tab.goto(page.url());
+				await tab.locator("select").selectOption(selectedWidth);
+				return tab;
+			}),
+		);
+		for (const { film, sha256 } of reports) {
+			const parallel = await Promise.all(tabs.map((tab) => exportScene(tab, film)));
+			for (const result of parallel) {
+				assert.equal(result.sha256, sha256, film + " MP4 changed under load");
+			}
+		}
+		await Promise.all(tabs.map((tab) => tab.close()));
 	}
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.locator("li button").first().click();

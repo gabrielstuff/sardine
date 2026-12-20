@@ -26,6 +26,10 @@ function isScene(value: unknown): value is Scene {
 		"style" in value &&
 		typeof value.style === "string" &&
 		!!value.style &&
+		(!("acceleratedCanvasMinWidth" in value) ||
+			(typeof value.acceleratedCanvasMinWidth === "number" &&
+				Number.isSafeInteger(value.acceleratedCanvasMinWidth) &&
+				value.acceleratedCanvasMinWidth > 0)) &&
 		"draw" in value &&
 		typeof value.draw === "function" &&
 		"music" in value &&

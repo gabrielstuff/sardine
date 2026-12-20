@@ -12,7 +12,9 @@ async function encodeMp4(
 	const canvas = document.createElement("canvas");
 	canvas.width = width;
 	canvas.height = height;
-	const context = context2D(canvas, true);
+	// Keep one raster path throughout the film. Only tested scenes opt into acceleration.
+	const preferReadback = width < (film.acceleratedCanvasMinWidth ?? Infinity);
+	const context = context2D(canvas, preferReadback);
 	return encodeFrames(
 		{
 			canvas,
