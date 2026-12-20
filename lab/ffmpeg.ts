@@ -1,6 +1,6 @@
 import type { Film } from "./domain/scene.ts";
 // Trusted scene library only. Never run user-provided JavaScript in this process.
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas } from "../agent/engine/canvas.ts";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";

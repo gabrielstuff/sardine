@@ -25,14 +25,10 @@ fn lookup(palette: &[u32]) -> Vec<u32> {
         .collect()
 }
 
-fn grade(rgba: &mut [u32], width: usize, table: &[u32], matrix: &[i32; 16], grain: bool) {
+fn grade(rgba: &mut [u32], width: usize, table: &[u32], matrix: &[i32; 16]) {
     for (y, row) in rgba.chunks_mut(width).enumerate() {
         for (x, pixel) in row.iter_mut().enumerate() {
-            let shift = if grain {
-                matrix[(y % 4) * 4 + x % 4]
-            } else {
-                0
-            };
+            let shift = matrix[(y % 4) * 4 + x % 4];
             let channel = |byte: u8| ((i32::from(byte) + shift).clamp(0, 255) >> 2) as usize;
             let [r, g, b, _] = pixel.to_le_bytes();
             *pixel = table[channel(r) | (channel(g) << 6) | (channel(b) << 12)];
@@ -75,10 +71,8 @@ mod wasm {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn apply(width: usize, grain: bool) {
-        STATE.with_borrow_mut(|state| {
-            grade(&mut state.pixels, width, &state.table, &state.matrix, grain)
-        });
+    pub extern "C" fn apply(width: usize) {
+        STATE.with_borrow_mut(|state| grade(&mut state.pixels, width, &state.table, &state.matrix));
     }
 }
 
@@ -89,7 +83,7 @@ mod tests {
     fn clamps_components_and_preserves_rgba_channel_order() {
         let table = lookup(&[0x010203, 0xff0000, 0xffffff]);
         let mut data = [0, 0xff, 0xffffff];
-        grade(&mut data, 3, &table, &[-4; 16], true);
+        grade(&mut data, 3, &table, &[-4; 16]);
         assert_eq!(data, [0xff030201, 0xff0000ff, 0xffffffff]);
     }
     #[test]
@@ -98,7 +92,7 @@ mod tests {
         let mut pixels = [0x808080; 6];
         let mut matrix = [0; 16];
         matrix[4] = -10;
-        grade(&mut pixels, 3, &table, &matrix, true);
+        grade(&mut pixels, 3, &table, &matrix);
         assert_eq!(pixels[0], 0xffffffff);
         assert_eq!(pixels[3], 0xff000000);
     }

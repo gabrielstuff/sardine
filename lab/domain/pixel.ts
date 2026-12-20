@@ -7,7 +7,7 @@ interface PixelExports {
 	memory: WebAssembly.Memory;
 	reserve: (length: number) => number;
 	initialize: () => number;
-	apply: (width: number, grain: number) => void;
+	apply: (width: number) => void;
 }
 function isPixelModule(value: WebAssembly.Exports): value is WebAssembly.Exports & PixelExports {
 	return (
@@ -46,27 +46,21 @@ export function pixelTable() {
 	return kernel;
 }
 
-export function gradeCPU(
-	bytes: Uint8ClampedArray | Uint8Array,
-	write: Uint32Array,
-	width: number,
-	height: number,
-	grain = true,
-) {
+export function gradeCPU(bytes: Uint8ClampedArray | Uint8Array, width: number, height: number) {
 	const count = width * height;
 	if (
 		!Number.isSafeInteger(width) ||
 		!Number.isSafeInteger(height) ||
 		width < 1 ||
 		height < 1 ||
-		bytes.length !== 4 * count ||
-		write.length !== count
+		bytes.length !== 4 * count
 	) {
 		throw new Error("Pixel buffers must match the frame dimensions.");
 	}
 	const { memory, reserve, apply } = pixelTable();
 	const offset: number = reserve(count);
-	new Uint8Array(memory.buffer, offset, bytes.length).set(bytes);
-	apply(width, Number(grain));
-	write.set(new Uint32Array(memory.buffer, offset, count));
+	const pixels = new Uint8Array(memory.buffer, offset, bytes.length);
+	pixels.set(bytes);
+	apply(width);
+	bytes.set(pixels);
 }

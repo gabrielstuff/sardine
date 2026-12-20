@@ -116,7 +116,7 @@ it("grades pixel photos on the same grid as Studio even for a rotary brief", asy
 	const raster = createCanvas(grid.width, grid.height);
 	studioPainter(createCanvas)(raster, { studio: shot.studio }, 15, fps, fps, images);
 	const data = raster.getContext("2d").getImageData(0, 0, grid.width, grid.height);
-	gradeCPU(data.data, new Uint32Array(data.data.buffer), grid.width, grid.height);
+	gradeCPU(data.data, grid.width, grid.height);
 	raster.getContext("2d").putImageData(data, 0, 0);
 	const expected = createCanvas(output.width, output.height);
 	const ctx = expected.getContext("2d");

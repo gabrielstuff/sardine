@@ -12,6 +12,7 @@
 		"examples/**/*.ts",
 		"lab/**/*.ts",
 		"agent/**/*.ts",
+		"knip.ts",
 		"vite.config.ts",
 		"vitest.config.ts"
 	],

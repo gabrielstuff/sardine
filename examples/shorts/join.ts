@@ -3,6 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { parse, join as pathJoin } from "node:path";
 import { text as readText } from "node:stream/consumers";
+import { createStudio } from "./studio.ts";
 import { linkMovie, unpack } from "../../src/domain/link-movie.ts";
 
 // The offline study owns the timing of its pre-rendered tracks.
@@ -36,7 +37,8 @@ if (recipe) {
 	const script = [
 		linker,
 		editor,
-		"createStudio(" +
+		createStudio.name +
+			"(" +
 			payload +
 			", linkMovie.bind(null," +
 			JSON.stringify(movieFormat) +

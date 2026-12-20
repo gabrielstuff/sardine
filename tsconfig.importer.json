@@ -6,6 +6,8 @@
 		"moduleResolution": "bundler",
 		"types": ["@cloudflare/vitest-plugin/types", "node"],
 		"strict": true,
+		"noUnusedParameters": true,
+		"noUnusedLocals": true,
 		"noEmit": true,
 		"allowImportingTsExtensions": true,
 		"isolatedModules": true,

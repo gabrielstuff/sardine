@@ -1,6 +1,7 @@
 import { encodeFrames } from "./encode-mp4.ts";
 import type { Film } from "../domain/scene.ts";
-import { films, paint, score, frames, fps } from "../films.ts";
+import { context2D } from "../domain/surface.ts";
+import { films, paint, paintScene, score, frames, fps } from "../films.ts";
 import { previewResolution, resolutions, seconds } from "../domain/render-settings.ts";
 
 async function encodeMp4(
@@ -11,12 +12,13 @@ async function encodeMp4(
 	const canvas = document.createElement("canvas");
 	canvas.width = width;
 	canvas.height = height;
+	const context = context2D(canvas, true);
 	return encodeFrames(
 		{
 			canvas,
 			frames,
 			filmId: film.id,
-			draw: (index) => paint(canvas, film, index),
+			draw: (index) => paintScene(context, width, height, film, index),
 			audio: score(film),
 		},
 		onProgress,

@@ -68,7 +68,7 @@ export function validateRotary(data: Rotary, seconds: number) {
 
 // Integrate the displayed shaft speed, independent of the order frames are requested.
 // A step in slow motion changes the speed without moving the shaft at that instant.
-export function shaftState(speed: Rotary["speed"], time: number) {
+function shaftState(speed: Rotary["speed"], time: number) {
 	let turns = 0;
 	for (const [i, key] of speed.entries()) {
 		const next = speed[i + 1];

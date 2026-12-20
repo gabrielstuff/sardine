@@ -42,6 +42,8 @@ export async function encodeFrames(
 		format: new Mp4OutputFormat({ fastStart: "in-memory" }),
 		target: new BufferTarget(),
 	});
+	// Leave creation and modification times out of the MP4.
+	output.setMetadataTags({ creationTime: null });
 	const video = new CanvasSource(canvas, {
 		codec: "avc",
 		quality,
@@ -87,7 +89,7 @@ export async function encodeFrames(
 		width,
 		height: canvas.height,
 		fps,
-		frames: Number(frames),
+		frames,
 		bytes: blob.size,
 		elapsedMs: Math.round(performance.now() - started),
 		runtime: "browser",

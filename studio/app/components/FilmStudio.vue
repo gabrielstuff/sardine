@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, onMounted, onBeforeUnmount, watch } from "vue";
+import { ref, useTemplateRef, shallowRef, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { takeFiles } from "../utils/file-input";
 import { useStudioLocation } from "../composables/useStudioLocation";
 import { useFilm, filmstrip } from "../composables/useFilm";
@@ -32,9 +32,9 @@ const {
 	add,
 	changePhoto,
 } = useProject();
+const canvas = useTemplateRef<HTMLCanvasElement>("canvas");
+const player = useTemplateRef<HTMLVideoElement>("player");
 const {
-	canvas,
-	player,
 	movie,
 	scenes,
 	score,
@@ -51,7 +51,7 @@ const {
 	toggle,
 	render,
 	cancel,
-} = useFilm({ project, composition, photos, backend });
+} = useFilm({ project, composition, photos, backend, canvas, player });
 const projectInput = ref<HTMLInputElement | null>(null),
 	originals = ref<HTMLInputElement | null>(null),
 	photoInput = ref<HTMLInputElement | null>(null);

@@ -4,7 +4,6 @@ export type Pen = CanvasRenderingContext2D | SKRSContext2D;
 export type Surface = HTMLCanvasElement | Canvas;
 export type Picture = ImageBitmap | Image | Surface;
 export type CanvasFactory = (width: number, height: number) => Surface;
-export type Point = [number, number];
 
 export function context2D(canvas: Surface, read = false) {
 	const context = canvas.getContext("2d", { willReadFrequently: read });

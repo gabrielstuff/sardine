@@ -105,10 +105,20 @@ try {
 	await savedVideo.click();
 	const example = await saving;
 	await example.saveAs(target + "/example.mp4");
-	assert.ok((await readFile(target + "/example.mp4")).byteLength > 1000);
+	const originalMovie = await readFile(target + "/example.mp4");
+	assert.ok(originalMovie.byteLength > 1000);
 	await editor.locator("#back").click();
 	assert.equal(await cursor.inputValue(), String(fps * 2));
 	assert.equal(await downloads.count(), 0);
+	// A new export must not depend on the preview cursor or wall clock.
+	await editor.locator("#make").click();
+	await savedVideo.waitFor({ timeout: 60_000 });
+	const secondDownload = editor.waitForEvent("download");
+	await savedVideo.click();
+	const repeated = await secondDownload;
+	const repeatedPath = await repeated.path();
+	assert.ok(originalMovie.equals(await readFile(repeatedPath)), "Repeated Studio export changed");
+	await editor.locator("#back").click();
 	await editor.getByLabel("Play preview").click();
 	await editor.getByLabel("Mute soundtrack").click();
 	await editor.waitForFunction(

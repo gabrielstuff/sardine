@@ -1,13 +1,13 @@
+import settings from "../../sardine.config.json" with { type: "json" };
+import { fps, sampleRate } from "./render-settings.ts";
 import { elementAt } from "./sequence.ts";
 import type { Project } from "./contracts.ts";
 export const coastPalette: [string, string, string] = ["#0b394a", "#f9efe0", "#ffbc78"];
 export type Aspect = keyof typeof studio.formats;
 export type StudioMovie = ReturnType<typeof draftFilm>;
-export type StudioShot = StudioMovie["shots"][number];
-export type StudioPage = StudioShot["studio"];
-import settings from "../../sardine.config.json" with { type: "json" };
+export type StudioPage = StudioMovie["shots"][number]["studio"];
 export const studio = settings.studio;
-export const { framesPerSecond: fps, audioSampleRate: sampleRate } = settings.media;
+export { fps, sampleRate };
 export function validAspect(aspect: unknown): aspect is Aspect {
 	return typeof aspect === "string" && Object.hasOwn(studio.formats, aspect);
 }

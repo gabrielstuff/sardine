@@ -252,6 +252,10 @@ For Studio alone, run `npm ci` and `npm run studio:verify` with desktop Chrome i
 
 For a release, install Node 26 and rustup. The [toolchain file](rust-toolchain.toml) selects Rust 1.91.1, rustfmt, Clippy and the WebAssembly target. Run `npm run check`. It checks the Worker types, Nuxt configurations, authentication routes and Vue templates. Vite+ fails on warnings and invalid throws. [nuxt-harness](https://github.com/edumapper/nuxt-harness) runs its static checks and typed ESLint rules on both Nuxt projects. Run `npm run lint` for lint checks alone. The quality package uses TypeScript 6 for Vue and ESLint. The Workers use TypeScript 7.
 
+Run `npm run check:unused` to check the import graph with Knip. The release checks include this step. [knip.ts](knip.ts) lists the Worker entry points, Docker commands and Nuxt routes. It reads the scene list from [sardine.config.json](sardine.config.json). TypeScript also reports unused locals and parameters.
+
+The browser test exports the same project twice and compares the MP4 bytes. The native test repeats encoding and assembly without a cache. These checks use the same machine, input files, fonts and encoder versions. Different browsers, hardware and codecs can change output bytes. The browser omits the MP4 creation timestamp. Timing reports, login sessions, share links and job IDs vary by design.
+
 Use TypeScript for the Workers, Studio, CLI, MCP server, tests and examples. Use `<script setup lang="ts">` in Vue components. Rust builds the native importer and the WebAssembly pixel kernel. The kernel supplies the CPU pixel filter and the lookup table for WebGL. Edit [shared types](renderer/src/lib.rs) in Rust. Run `npm run generate` to update the [ts-rs declarations](lab/domain/contracts.ts) and embedded kernel. Commit both generated files. The Cloudflare button uses these files directly, so Studio users do not need a Rust compiler.
 
 `npm run check:rust` checks formatting, Clippy, Rust tests and generated file consistency. Worker failure events use evlog. Record the operation, HTTP status and error category. Keep request data, credentials and provider messages out of logs.

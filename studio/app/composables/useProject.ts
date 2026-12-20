@@ -1,3 +1,4 @@
+import type { ManualSettings } from "@lab/domain/contracts.ts";
 import type { EditPlan, Project, Photo, Snapshot, Progress } from "../types";
 import { takeFiles } from "../utils/file-input";
 import { errorMessage } from "@lab/domain/errors.ts";
@@ -40,7 +41,7 @@ export function useProject() {
 		backend = ref("auto");
 	const photos = shallowRef<Array<Photo>>([]),
 		reference = shallowRef<EditPlan | null>(null),
-		manualSettings = shallowRef<Project["manualSettings"] | null>(null),
+		manualSettings = shallowRef<ManualSettings | null>(null),
 		projectRevision = ref(0),
 		pending = shallowRef<Project | null>(null);
 	const loading = ref(false),

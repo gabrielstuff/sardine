@@ -3,7 +3,7 @@ import { renderStats } from "./metrics.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas } from "../agent/engine/canvas.ts";
 import { films, paint, seconds, frames, fps, sampleRate } from "./films.ts";
 
 import { defaultResolution } from "./domain/render-settings.ts";

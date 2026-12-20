@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { rotary, validateRotary } from "./rotary.ts";
 import settings from "../../sardine.config.json" with { type: "json" };
-import { sceneIds } from "../../lab/domain/render-settings.ts";
+import { sceneIds, fps as defaultFps, sampleRate } from "../../lab/domain/render-settings.ts";
 import { photoSlots } from "../../lab/domain/studio.ts";
 
 import { hash } from "./hash.ts";
 export { hash };
 
 export const limits = settings.agent;
-export const { audioSampleRate: sampleRate, framesPerSecond: defaultFps } = settings.media;
+export { sampleRate };
 if (
 	![
 		limits.chunkSeconds,
@@ -183,7 +183,7 @@ const guide = z
 
 export type Shot = z.infer<typeof shotSchema>;
 export type Layout<Key extends keyof Shot> = NonNullable<Shot[Key]>;
-export type Recipe = z.infer<typeof recipeSchema>;
+type Recipe = z.infer<typeof recipeSchema>;
 export type Movie = Recipe & Required<Pick<Recipe, "width" | "height" | "fps" | "music">>;
 export type Visual = Omit<Shot, "id" | "note"> & { photoIds?: Array<string | null> };
 export type Chunk = ReturnType<typeof segments>[number];
@@ -604,7 +604,7 @@ function luminance(color: string) {
 		.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
 	return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
 }
-export function contrast(a: string, b: string) {
+function contrast(a: string, b: string) {
 	const x = luminance(a) + 0.05,
 		y = luminance(b) + 0.05;
 	return Math.max(x, y) / Math.min(x, y);

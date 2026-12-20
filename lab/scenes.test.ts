@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas } from "../agent/engine/canvas.ts";
 import {
 	sceneIds,
 	isScenePath,
@@ -36,6 +36,20 @@ it("renders each scene at both ends of the timeline", () => {
 		paint(canvas, film, 0);
 		paint(canvas, film, frames - 1);
 		expect(() => paint(canvas, film, frames)).toThrow("Invalid frame");
+	}
+});
+
+it("draws the same pixels after seeking through other scenes", () => {
+	const canvas = createCanvas(180, 320);
+	const sample = Math.floor(frames / 3);
+	const reference = films.map((film) => {
+		paint(canvas, film, sample);
+		return Buffer.from(canvas.data());
+	});
+	for (const [index, film] of [...films.entries()].reverse()) {
+		paint(canvas, film, frames - 1);
+		paint(canvas, film, sample);
+		expect(reference[index].equals(canvas.data()), film.id).toBe(true);
 	}
 });
 

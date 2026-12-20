@@ -1,6 +1,11 @@
 {
 	"extends": "./.nuxt/tsconfig.app.json",
-	"compilerOptions": { "strict": true, "noEmit": true },
+	"compilerOptions": {
+		"strict": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noEmit": true
+	},
 	"vueCompilerOptions": {
 		"strictTemplates": true,
 		"dataAttributes": ["id", "title", "aria-*", "data-*"]

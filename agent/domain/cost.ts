@@ -13,7 +13,7 @@ function selectInstance(name: string) {
 }
 export const renderInstance = selectInstance(limits.instance);
 const { vCpu, memoryGiB, diskGB } = limits.instanceResources[renderInstance];
-export const maxRate = containerCost({
+const maxRate = containerCost({
 	cpuTimeSec: vCpu,
 	allocatedMemory: memoryGiB * 2 ** 30,
 	allocatedDisk: diskGB * 1e9,

@@ -38,7 +38,8 @@ function createRenderer(
 	const source = pixel
 		? canvas(grid.width, grid.height)
 		: canvas(Math.round(width * ratio), Math.round(height * ratio));
-	const raster = source.getContext("2d", { willReadFrequently: pixel });
+	// Read back every exported frame. Use a consistent raster path under GPU load.
+	const raster = source.getContext("2d", { willReadFrequently: pixel || !preview });
 	if (!raster) {
 		throw new Error("Cannot open the source canvas.");
 	}
@@ -74,9 +75,9 @@ function createRenderer(
 				if (gpu.gl.isContextLost()) {
 					throw new Error("Graphics context lost. Retry on CPU.");
 				}
-				gpu.pass(bytes.data, true);
+				gpu.pass(bytes.data);
 			} else {
-				gradeCPU(bytes.data, new Uint32Array(bytes.data.buffer), source.width, source.height);
+				gradeCPU(bytes.data, source.width, source.height);
 				context.putImageData(bytes, 0, 0);
 				if (!preview) {
 					const ctx = output.getContext("2d");

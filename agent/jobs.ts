@@ -19,7 +19,7 @@ import { photoPath } from "./domain/photos.ts";
 
 const chunkPath = (key: string) => "chunks/" + key + ".h264";
 export const voicePath = (key: string) => "voices/" + key + ".wav";
-export const moviePath = (key: string) => "movies/" + key + ".json";
+const moviePath = (key: string) => "movies/" + key + ".json";
 const jobPath = (key: string) => "jobs/" + key + ".json";
 export const finalPath = async (id: string) =>
 	"outputs/" + (await hash(limits.revision + "-" + id)) + ".mp4";

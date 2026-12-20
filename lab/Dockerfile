@@ -1,10 +1,12 @@
 FROM node:24-trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-RUN npm install --no-fund --no-audit --ignore-scripts --no-save @napi-rs/canvas@1.2.1 \
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-fund --no-audit --ignore-scripts \
     && node -e "require('@napi-rs/canvas').createCanvas(1,1)"
 COPY sardine.config.json ./
+COPY agent/engine/canvas.ts ./agent/engine/
 COPY lab/domain/ ./lab/domain/
 COPY lab/scenes/ ./lab/scenes/
 COPY lab/films.ts lab/native.ts lab/ffmpeg.ts ./lab/

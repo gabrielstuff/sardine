@@ -14,6 +14,7 @@ lab/*
 !lab/ffmpeg.ts
 !lab/domain/
 !lab/domain/*.ts
+lab/domain/*.test.ts
 !lab/scenes/
 !lab/scenes/*.ts
 

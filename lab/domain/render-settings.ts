@@ -40,11 +40,7 @@ export function validateSceneIds(ids: unknown): ReadonlyArray<string> {
 		throw new Error("Expected unique scene IDs");
 	}
 	for (const id of ids) {
-		if (
-			typeof id !== "string" ||
-			!/^[a-z][a-z0-9-]*$/.test(id) ||
-			["ready", "usage", "results"].includes(id)
-		) {
+		if (!/^[a-z][a-z0-9-]*$/.test(id) || ["ready", "usage", "results"].includes(id)) {
 			throw new Error("Invalid scene ID: " + id);
 		}
 	}

@@ -1,3 +1,4 @@
+import type { TemplateRef } from "vue";
 import { computed, ref, shallowRef, onMounted, onUnmounted, watch } from "vue";
 import { draftFilm, fps, sampleRate } from "@lab/domain/studio.ts";
 import { studioScore } from "@lab/domain/studio-score.ts";
@@ -10,7 +11,10 @@ type Film = ReturnType<typeof draftFilm>;
 type FilmInput = Pick<
 	ReturnType<typeof useProject>,
 	"project" | "composition" | "photos" | "backend"
->;
+> & {
+	canvas: TemplateRef<HTMLCanvasElement>;
+	player: TemplateRef<HTMLVideoElement>;
+};
 export type Scene = ReturnType<typeof filmstrip>[number];
 
 // Render small, caption-free stills. The timeline crops each image to its clip width.
@@ -30,9 +34,7 @@ export function filmstrip(film: Film, images: Array<ImageBitmap>) {
 	}
 }
 
-export function useFilm({ project, composition, photos, backend }: FilmInput) {
-	const canvas = ref<HTMLCanvasElement | null>(null),
-		player = ref<HTMLVideoElement | null>(null);
+export function useFilm({ project, composition, photos, backend, canvas, player }: FilmInput) {
 	const movie = shallowRef<Film | null>(null),
 		scenes = shallowRef<Array<Scene>>([]),
 		soundtrack = shallowRef<Float32Array<ArrayBuffer> | null>(null);
@@ -247,8 +249,6 @@ export function useFilm({ project, composition, photos, backend }: FilmInput) {
 		void audio?.close();
 	});
 	return {
-		canvas,
-		player,
 		movie,
 		scenes,
 		score,

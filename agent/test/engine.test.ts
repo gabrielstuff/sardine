@@ -20,13 +20,18 @@ it("renders a pixel preview, encodes the planned chunk and decodes the assembled
 	const { parts } = await plan(movie, () => false);
 	expect(parts).toHaveLength(1);
 	const [part] = parts;
-	const video = await execute("/chunk", packet({ width, height, fps, part }));
-	assert.ok(Buffer.isBuffer(video));
-	const film = await execute(
-		"/assemble",
-		Buffer.concat([packet({ movie, voiceLength: 0 }), video]),
-	);
-	assert.ok(Buffer.isBuffer(film));
+	async function render() {
+		const video = await execute("/chunk", packet({ width, height, fps, part }));
+		assert.ok(Buffer.isBuffer(video));
+		const film = await execute(
+			"/assemble",
+			Buffer.concat([packet({ movie, voiceLength: 0 }), video]),
+		);
+		assert.ok(Buffer.isBuffer(film));
+		return film;
+	}
+	const film = await render();
+	assert.ok(film.equals(await render()), "Repeated native export changed");
 	const frames = execFileSync(
 		"ffmpeg",
 		["-nostdin", "-v", "error", "-xerror", "-i", "pipe:0", "-an", "-f", "framemd5", "-"],

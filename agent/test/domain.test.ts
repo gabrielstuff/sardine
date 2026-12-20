@@ -34,11 +34,18 @@ const layer = {
 	end: 5,
 };
 const emptyCache = () => false;
+const reverseKeys = (value: object) => Object.fromEntries(Object.entries(value).reverse());
 describe("composition", () => {
 	it("normalizes defaults and preserves immutable recipe identity", async () => {
 		const movie = compose(recipe);
 		expect(await movieId(movie)).toEqual(await movieId(compose(movie)));
 		expect(recipe).not.toHaveProperty("width");
+	});
+	it("preserves movie and chunk IDs across JSON key order and explicit defaults", async () => {
+		const first = compose(recipe);
+		const second = compose(reverseKeys({ ...first, shots: first.shots.map(reverseKeys) }));
+		expect(await movieId(first)).toBe(await movieId(second));
+		expect(await plan(first, emptyCache)).toEqual(await plan(second, emptyCache));
 	});
 	it("rejects unsafe IDs, invalid timings and incompatible properties", () => {
 		expect(assetId.safeParse("../other").success).toBe(false);

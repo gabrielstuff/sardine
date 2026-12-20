@@ -163,7 +163,7 @@ it("allows only HTTPS or local video links without credentials", () => {
 });
 it("uses the same limited palette even at colour boundaries", () => {
 	const bytes = new Uint8ClampedArray([0, 0, 0, 0, 255, 255, 255, 0, 255, 120, 88, 0]);
-	gradeCPU(bytes, new Uint32Array(bytes.buffer), 3, 1);
+	gradeCPU(bytes, 3, 1);
 	for (let i = 0; i < bytes.length; i += 4) {
 		expect(studio.colors).toContain("#" + Buffer.from(bytes.slice(i, i + 3)).toString("hex"));
 		expect(bytes[i + 3]).toBe(255);

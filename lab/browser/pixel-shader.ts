@@ -16,8 +16,6 @@ export function openPixelShader(
 		return null;
 	}
 	const gl = webgl;
-	const renderer = gl.getExtension("WEBGL_debug_renderer_info");
-	const model = renderer ? String(gl.getParameter(renderer.UNMASKED_RENDERER_WEBGL)) : "WebGL 2";
 	const program = gl.createProgram();
 	if (!program) {
 		throw new Error("Cannot allocate the pixel shader.");
@@ -48,13 +46,12 @@ export function openPixelShader(
  precision highp int;
  uniform highp usampler2D sourcePixels;
  uniform highp usampler2D colors;
- uniform int filmGrain;
  uniform int threshold[16];
  out vec4 result;
  void main(){
   ivec2 cell=ivec2(gl_FragCoord.xy);
   cell.y=textureSize(sourcePixels,0).y-1-cell.y;
-  int shift=threshold[(cell.y&3)*4+(cell.x&3)]*filmGrain;
+  int shift=threshold[(cell.y&3)*4+(cell.x&3)];
   ivec3 rgb=ivec3(texelFetch(sourcePixels,cell,0).rgb);
   ivec3 q=clamp(rgb+shift,ivec3(0),ivec3(255))>>2;
   int id=q.r+(q.g<<6)+(q.b<<12);
@@ -79,7 +76,6 @@ export function openPixelShader(
 	}
 	texture(1, "colors", 512, 512, lookup);
 	texture(0, "sourcePixels", W, H, null);
-	const grain = gl.getUniformLocation(program, "filmGrain");
 	gl.uniform1iv(gl.getUniformLocation(program, "threshold[0]"), bayer);
 	const buffer = gl.createFramebuffer();
 	gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
@@ -91,15 +87,12 @@ export function openPixelShader(
 		throw new Error("Framebuffer incomplete");
 	}
 	gl.viewport(0, 0, W, H);
-	function pass(bytes: Uint8ClampedArray, dither: boolean, upscale = true) {
+	function pass(bytes: Uint8ClampedArray) {
 		gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
 		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, bytes);
-		gl.uniform1i(grain, dither ? 1 : 0);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
-		if (upscale) {
-			gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-			gl.blitFramebuffer(0, 0, W, H, 0, 0, W * scale, H * scale, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-		}
+		gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+		gl.blitFramebuffer(0, 0, W, H, 0, 0, W * scale, H * scale, gl.COLOR_BUFFER_BIT, gl.NEAREST);
 	}
-	return { gl, model, pass };
+	return { gl, pass };
 }

@@ -1,8 +1,8 @@
 import { tau } from "../../../lab/domain/drawing.ts";
 
 // Distances in mm. The long axis is vertical and screen angles increase clockwise.
-export const radius = 105,
-	offset = 15;
+export const offset = 15;
+const radius = 105;
 const halfWidth = radius * Math.sin(Math.PI / 3);
 export const fraction = (t: number) => t - Math.floor(t);
 export function wall(angle: number): [number, number] {
@@ -14,7 +14,7 @@ export function wall(angle: number): [number, number] {
 export function centre(angle: number): [number, number] {
 	return [offset * Math.cos(3 * angle), offset * Math.sin(3 * angle)];
 }
-export function face(angle: number, u: number): [number, number] {
+function face(angle: number, u: number): [number, number] {
 	const [x, y] = centre(angle);
 	const s = Math.sin(angle),
 		c = Math.cos(angle);

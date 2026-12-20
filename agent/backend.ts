@@ -9,12 +9,12 @@ export interface Store {
 	read(key: string): Promise<Bytes>;
 }
 export type Submission = { id: string; parallelism?: number; maxUsd?: number };
-export interface ImageRequest {
+interface ImageRequest {
 	movie: Movie;
 	frame?: number;
 	other?: Movie;
 }
-export type ChunkRequest = Pick<Movie, "width" | "height" | "fps"> & { part: PlannedChunk };
+type ChunkRequest = Pick<Movie, "width" | "height" | "fps"> & { part: PlannedChunk };
 export interface ImageResult {
 	data: string;
 	mimeType: string;

@@ -1,4 +1,4 @@
-import type { Snapshot } from "../../lab/domain/contracts.ts";
+import type { Share, Snapshot } from "../../lab/domain/contracts.ts";
 import { fields } from "../../lab/domain/fields.ts";
 import { librarySettings, libraryOrigin } from "../../lab/domain/library.ts";
 import { readProject } from "../../lab/domain/project.ts";
@@ -15,7 +15,7 @@ interface LibraryReader {
 const minute = 60_000;
 const hour = minute * 60;
 export const uploadLifetime = librarySettings.uploadMinutes * minute;
-export const itemPrefix = "library/items/";
+const itemPrefix = "library/items/";
 export const itemKey = (id: string) => itemPrefix + id + ".json";
 export const fileKey = (id: string, name: string | number) => "library/files/" + id + "/" + name;
 export const itemPattern = /^\d{13}-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
@@ -93,7 +93,8 @@ export async function listItems(bucket: LibraryReader, cursor?: string) {
 export async function issueShare(entry: Snapshot, now = Date.now()) {
 	const token = crypto.randomUUID();
 	const expiresAt = Math.min(now + librarySettings.shareHours * hour, entry.expiresAt);
-	return { share: { digest: await hash(token), expiresAt }, token, expiresAt };
+	const share: Share = { digest: await hash(token), expiresAt };
+	return { share, token, expiresAt };
 }
 export async function permitsShare(entry: Snapshot | null, token: string, now = Date.now()) {
 	return Boolean(

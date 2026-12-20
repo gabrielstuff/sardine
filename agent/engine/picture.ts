@@ -174,12 +174,7 @@ export function drawFrame(
 	drawLayers(small, source, index, count, fps, images);
 	const raster = small.getContext("2d"),
 		bytes = raster.getImageData(0, 0, width, height);
-	gradeCPU(
-		bytes.data,
-		new Uint32Array(bytes.data.buffer, bytes.data.byteOffset, bytes.data.byteLength / 4),
-		width,
-		height,
-	);
+	gradeCPU(bytes.data, width, height);
 	raster.putImageData(bytes, 0, 0);
 	const ctx = canvas.getContext("2d");
 	ctx.save();
