@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { deployment } from "./deployment-settings.mjs";
+import { accessBuild } from "./library-access.mjs";
 import { verifyStudioArchive } from "./package-studio.mjs";
 import { archiveName, siteDirectory, siteFiles } from "./studio-site.mjs";
 
@@ -11,11 +12,31 @@ const worker = join(output, "workers/default");
 const assets = join(worker, "assets");
 assert.deepEqual(readdirSync(output).sort(), ["config.json", "workers"]);
 assert.deepEqual(readdirSync(join(output, "workers")), ["default"]);
-assert.deepEqual(readdirSync(worker).sort(), ["assets", "worker.config.json"]);
-assert.deepEqual(JSON.parse(readFileSync(join(worker, "worker.config.json"), "utf8")), {
-	name: deployment.publicLabWorker,
-	compatibilityDate: deployment.compatibilityDate,
-});
+const config = JSON.parse(readFileSync(join(worker, "worker.config.json"), "utf8"));
+const access = accessBuild(process.env);
+if (access) {
+	assert.equal(config.name, deployment.publicLabWorker);
+	assert.deepEqual(config.env.LIBRARY, {
+		type: "worker",
+		worker: deployment.agentWorker,
+		exportName: "StudioLibrary",
+	});
+	assert.equal(config.env.ACCESS_ISSUER.value, access.issuer);
+	assert.equal(config.env.ACCESS_AUDIENCE.value, access.audience);
+	assert.equal(config.env.AGENT_ORIGIN.value, access.agent);
+	assert.equal(config.env.STUDIO_ORIGIN.value, access.studio);
+	assert.ok(
+		readFileSync(join(worker, "bundle", config.manifest.mainModule), "utf8").includes(
+			"cf-access-jwt-assertion",
+		),
+	);
+} else {
+	assert.deepEqual(readdirSync(worker).sort(), ["assets", "worker.config.json"]);
+	assert.deepEqual(config, {
+		name: deployment.publicLabWorker,
+		compatibilityDate: deployment.compatibilityDate,
+	});
+}
 
 const files = Object.keys(verifyStudioArchive(siteDirectory));
 assert.deepEqual(new Set(siteFiles(assets)), new Set(files));

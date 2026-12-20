@@ -55,7 +55,7 @@ const projectInput = ref(null),
 	originals = ref(null),
 	photoInput = ref(null);
 const reading = ref(false),
-	libraryOpen = ref(false),
+	libraryOpen = ref(new URLSearchParams(window.location.search).has("library")),
 	expanded = ref(false),
 	dragging = ref(false);
 const busy = computed(() => loading.value || reading.value || encoding.value);
@@ -170,6 +170,7 @@ watch(
 				/></a>
 				<LibraryPanel
 					v-model:open="libraryOpen"
+					:keep-editor="!example || !!result || !!pending"
 					:disabled="busy"
 					:title="movie?.title"
 					:project="project"

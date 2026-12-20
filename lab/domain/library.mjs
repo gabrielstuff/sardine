@@ -1,6 +1,8 @@
 import settings from "../../sardine.config.json" with { type: "json" };
 
 export const librarySettings = settings.library;
+export const accessPath = "/library-access";
+export const accessItems = accessPath + "/items";
 
 export function libraryOrigin(input) {
 	const url = new URL(input);

@@ -1,11 +1,18 @@
 <script setup>
-import { onUnmounted, reactive, ref, shallowRef, watch } from "vue";
+import { onMounted, onUnmounted, reactive, ref, shallowRef, watch } from "vue";
 import { useRuntimeConfig } from "#app";
-import { connectLibrary, librarySettings } from "../utils/library.js";
+import {
+	connectAccessLibrary,
+	connectLibrary,
+	librarySettings,
+	signInRequired,
+} from "../utils/library.js";
+import { accessPath } from "@lab/domain/library.mjs";
 import { readProject } from "@lab/domain/project.mjs";
 
 const props = defineProps({
 	open: Boolean,
+	keepEditor: Boolean,
 	disabled: Boolean,
 	title: String,
 	project: Object,
@@ -14,8 +21,14 @@ const props = defineProps({
 	restore: Function,
 });
 const emit = defineEmits(["update:open"]);
+const config = useRuntimeConfig().public;
 const setupGuide =
-	useRuntimeConfig().public.source + "/blob/main/agent/README.md#use-your-own-cloudflare-account";
+	config.source.replace(/\/tree\/[^/]+$/, "") +
+	"/blob/main/agent/README.md#use-your-own-cloudflare-account";
+// A portable Studio ZIP on a different origin must stay independent.
+const accessEnabled = config.libraryOrigin === window.location.origin;
+const manual = ref(!accessEnabled);
+const waitingForLogin = ref(false);
 const command = "npx --offline sardine library --studio " + window.location.origin;
 const library = shallowRef(null);
 const code = ref("");
@@ -46,6 +59,20 @@ function clearPreview() {
 	}
 }
 onUnmounted(clearPreview);
+function checkLogin() {
+	if (!document.hidden && waitingForLogin.value && props.open && !busy.value) {
+		waitingForLogin.value = false;
+		void listSnapshots();
+	}
+}
+onMounted(() => {
+	window.addEventListener("focus", checkLogin);
+	document.addEventListener("visibilitychange", checkLogin);
+});
+onUnmounted(() => {
+	window.removeEventListener("focus", checkLogin);
+	document.removeEventListener("visibilitychange", checkLogin);
+});
 function resetPanel() {
 	clearPreview();
 	confirmDelete.value = null;
@@ -58,10 +85,15 @@ watch(
 	(open) => {
 		if (open) {
 			name.value = props.title?.slice(0, librarySettings.maxNameLength) ?? "";
+			if (!manual.value) {
+				void listSnapshots();
+			}
 		} else {
+			waitingForLogin.value = false;
 			resetPanel();
 		}
 	},
+	{ immediate: true },
 );
 function progress(message) {
 	status.value = message;
@@ -77,6 +109,10 @@ async function run(message, task) {
 	try {
 		status.value = (await task()) || "";
 	} catch (error_) {
+		if (error_ === signInRequired) {
+			disconnect();
+			return;
+		}
 		status.value = "";
 		error.value = error_.message;
 	} finally {
@@ -97,7 +133,7 @@ function listSnapshots(after) {
 	return run("Loading snapshots…", async () => {
 		const input = code.value.trim();
 		code.value = "";
-		const client = library.value ?? connectLibrary(input);
+		const client = library.value ?? (manual.value ? connectLibrary(input) : connectAccessLibrary());
 		const page = await client.list(after);
 		library.value = client;
 		if (!after) {
@@ -113,6 +149,7 @@ function listSnapshots(after) {
 	});
 }
 function disconnect() {
+	waitingForLogin.value = false;
 	resetPanel();
 	links.clear();
 	library.value = null;
@@ -196,7 +233,52 @@ function remove(id) {
 			><span class="library-label">Library</span></UButton
 		>
 		<template #body>
-			<form v-if="!library" class="library-stack" @submit.prevent="code.trim() && listSnapshots()">
+			<section v-if="!library && !manual" class="library-stack">
+				<h3>Private projects</h3>
+				<p>
+					Sign in to open saved photos and videos. You can still edit and export locally for free.
+				</p>
+				<UButton
+					id="library-sign-in"
+					:href="accessPath"
+					external
+					:target="keepEditor ? '_blank' : '_self'"
+					rel="noopener"
+					icon="i-lucide-lock-keyhole"
+					:disabled="busy"
+					@click="waitingForLogin = keepEditor"
+					>Sign in with Cloudflare</UButton
+				>
+				<p v-if="keepEditor">Return to this tab after sign-in to keep editing your project.</p>
+				<UButton
+					id="library-use-code"
+					color="neutral"
+					variant="link"
+					:disabled="busy"
+					@click="
+						manual = true;
+						waitingForLogin = false;
+					"
+					>Use a library code</UButton
+				>
+			</section>
+			<form
+				v-else-if="!library"
+				class="library-stack"
+				@submit.prevent="code.trim() && listSnapshots()"
+			>
+				<UButton
+					v-if="accessEnabled"
+					type="button"
+					color="neutral"
+					variant="link"
+					:disabled="busy"
+					@click="
+						manual = false;
+						listSnapshots();
+					"
+					>Back to Cloudflare sign-in</UButton
+				>
 				<h3>Connect your Cloudflare R2 library</h3>
 				<p>
 					Studio works locally for free. To save across devices,
@@ -243,8 +325,9 @@ function remove(id) {
 			<section v-else class="library-stack">
 				<div class="library-row">
 					<UIcon name="i-lucide-cloud-check" class="text-primary" />
-					<p class="flex-1">{{ library.origin }}</p>
+					<p class="flex-1">{{ library.access ? "Cloudflare Access" : library.origin }}</p>
 					<UButton
+						v-if="!library.access"
 						id="library-disconnect"
 						color="neutral"
 						variant="ghost"
@@ -253,6 +336,22 @@ function remove(id) {
 						@click="disconnect"
 						>Disconnect</UButton
 					>
+					<details v-else>
+						<summary class="cursor-pointer">Sign out</summary>
+						<p>This signs you out of all apps in this Access team.</p>
+						<UButton
+							id="library-sign-out"
+							href="/cdn-cgi/access/logout"
+							external
+							target="_blank"
+							rel="noopener"
+							color="neutral"
+							variant="outline"
+							:disabled="busy"
+							@click="disconnect"
+							>Sign out of all apps</UButton
+						>
+					</details>
 				</div>
 				<form class="library-card library-stack" @submit.prevent="saveSnapshot">
 					<h3>Save a snapshot</h3>

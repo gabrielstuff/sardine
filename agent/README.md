@@ -189,6 +189,24 @@ npx --offline sardine render examples/pulse.json --cloud --max-usd 0.02 --output
 
 Other clients can use the same endpoint with a bearer from their own secret store. Use HTTPS POST with a content length. GET on the MCP route returns 405. A completed cloud job gives a relative MP4 path. Download it from the same origin with the bearer header. The CLI handles this with `--output` and refuses to overwrite an existing file. Never put a token in the URL or in a prompt. Restrict local development to loopback.
 
+## Sign in from a phone
+
+This option connects one trusted operator to one existing R2 library. Every allowed identity can read, share and delete **all** snapshots. Use a separate installation if another person needs a separate library.
+
+1. Deploy the private agent and Studio in the same account. In [Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/), create a self-hosted application for the Studio hostname and the path `/library-access`. Protect this path and its children. Leave the site root public.
+2. Set an Allow policy for the operator's exact email address. Choose an identity provider. Record the team name (the label before `.cloudflareaccess.com`) and the application's audience (AUD) tag.
+3. Configure the [release checkout](../README.md#push-and-deploy-an-existing-installation) and add both local settings below. Run the release there.
+
+```sh
+git config --local sardine.accessTeam YOUR_TEAM
+git config --local sardine.accessAudience YOUR_APPLICATION_AUD
+npm run release
+```
+
+In a private browser, check that Studio opens freely and both `/library-access` and `/library-access/items` require sign-in. On your phone, open **Library → Sign in with Cloudflare**. Sign in with the allowed identity. You can bookmark `/library-access`. **Sign out → Sign out of all apps** ends the Access team session.
+
+Studio checks the signed Access assertion and calls a private library entrypoint through a Worker service binding. The browser never receives an agent token. The free Deploy button and ZIP on other origins work without Access. To return to a static deployment, remove both local settings and run the release before you remove the Access application.
+
 ## Connect Studio to R2
 
 With `SARDINE_URL` and `SARDINE_TOKEN` set in your terminal, use the exact origin of a Studio you trust. Omit the path and query.

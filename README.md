@@ -77,7 +77,7 @@ Use the printed HTTPS address to try an export. The command stages only public a
 
 Studio works free without a library. To save across devices, [set up a private agent](agent/README.md#use-your-own-cloudflare-account) with Workers Paid and R2. The Deploy button and ZIP install Studio alone.
 
-1. Select **Library → Copy command** in a Studio you trust. Run the copied command in the project folder with the [agent environment variables](agent/README.md#connect-studio-to-r2) set. Paste the complete code line into **Library code** and select **Connect**. Keep the code private. It grants access to the whole library for one hour.
+1. With [Cloudflare Access configured](agent/README.md#sign-in-from-a-phone), select **Library → Sign in with Cloudflare** or bookmark `/library-access` on your Studio. If sign-in opens a new tab, return to the original tab to keep your edits. For a code instead, select **Use a library code** if shown, then **Copy command**. Run it in the project folder with the [agent environment variables](agent/README.md#connect-studio-to-r2) set. Paste the complete line into **Library code** and select **Connect**. Keep the code private. It grants access to the whole library for one hour.
 2. Set **Project name** and **Keep (days)**. Select **Save snapshot** to upload settings, filenames and resized photo copies. Export first to include the MP4 (up to 95 MB). The default retention period is 30 days.
 3. Connect on another device and select **Open** to replace the current project. **Preview** plays a saved MP4. **Share MP4** lets anyone with the link download it for up to 24 hours. Select **Revoke link** to stop access.
 

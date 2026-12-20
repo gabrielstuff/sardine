@@ -58,7 +58,7 @@ async function video(bucket, entry, request) {
 	return object ? new Response(object.body, init) : missing();
 }
 
-async function libraryRoute(request, bucket, itemFor) {
+export async function libraryRoute(request, bucket, itemFor) {
 	const url = new URL(request.url);
 	const [, , id, action, ...extra] = url.pathname.split("/");
 	const { method } = request;

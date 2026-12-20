@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { workerInventory } from "./studio-site.mjs";
 import { deployment } from "./deployment-settings.mjs";
+import { accessBuild } from "./library-access.mjs";
 
 const { agentWorker, labWorker, publicLabWorker } = deployment;
 const names = [agentWorker, labWorker, publicLabWorker];
@@ -61,10 +62,25 @@ function release(args) {
 	checkSource(commit);
 	const profile = setting("cloudflareProfile");
 	const subdomain = setting("workersSubdomain");
+	const studioEnv = {
+		...process.env,
+		SARDINE_WORKERS_SUBDOMAIN: subdomain,
+		SARDINE_ACCESS_TEAM: git("config", "--local", "--default", "", "--get", "sardine.accessTeam"),
+		SARDINE_ACCESS_AUDIENCE: git(
+			"config",
+			"--local",
+			"--default",
+			"",
+			"--get",
+			"sardine.accessAudience",
+		),
+	};
+	const access = accessBuild(studioEnv);
 	const cli = resolve("node_modules/.bin/cf");
 	function cloudflare(cwd, command, capture = false) {
 		return execFileSync(cli, [...command, "--profile", profile], {
 			cwd,
+			env: cwd === "." ? studioEnv : process.env,
 			encoding: "utf8",
 			stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit",
 		});
@@ -84,6 +100,11 @@ function release(args) {
 		["run", "studio:check-build"],
 	]) {
 		execFileSync("npm", command, { stdio: "inherit" });
+	}
+	if (access) {
+		// Check the public button build first. Only the operator's deployment
+		// gets the authenticated Worker and private service binding.
+		execFileSync("npm", ["run", "studio:check-build"], { stdio: "inherit", env: studioEnv });
 	}
 	const builds = new Map([
 		[agentWorker, "agent"],

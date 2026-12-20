@@ -17,6 +17,7 @@ export default defineConfig({
 		entrypoint,
 		env: { TOKEN: bindings.secret(), MEDIA: bindings.r2() },
 		exports: {
+			StudioLibrary: exports.worker(),
 			Encoder: exports.durableObject({ storage: "sqlite", container: machine }),
 			RenderJob: exports.durableObject({ storage: "sqlite" }),
 			LibraryItem: exports.durableObject({ storage: "sqlite" }),

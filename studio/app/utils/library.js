@@ -1,4 +1,4 @@
-import { libraryOrigin, librarySettings } from "@lab/domain/library.mjs";
+import { accessItems, libraryOrigin, librarySettings } from "@lab/domain/library.mjs";
 import { readProject } from "@lab/domain/project.mjs";
 
 export { librarySettings };
@@ -20,22 +20,36 @@ async function photoBlob(bitmap) {
 	throw Error("Use a smaller photo for this snapshot.");
 }
 
+export const signInRequired = new Error("Sign in to access the library.");
+
+export function connectAccessLibrary() {
+	return libraryClient(window.location.origin, accessItems);
+}
+
 export function connectLibrary(code) {
 	const parts = /^(\S+) (studio\.\d{13}\.[A-Za-z0-9+/]{43}=)$/.exec(code.trim());
 	if (!parts) {
 		throw Error("Paste the complete Studio code from the Sardine CLI.");
 	}
 	const origin = libraryOrigin(parts[1]);
+	return libraryClient(origin, origin + "/library", parts[2]);
+}
+
+function libraryClient(origin, base, token) {
+	const access = !token;
 	async function request(path, method = "GET", body) {
-		const response = await fetch(origin + "/library" + path, {
+		const response = await fetch(base + path, {
 			method,
 			body,
-			credentials: "omit",
-			redirect: "error",
+			credentials: access ? "same-origin" : "omit",
+			redirect: access ? "manual" : "error",
 			cache: "no-store",
-			headers: { Authorization: "Bearer " + parts[2] },
+			headers: access ? { "X-Sardine-Library": "1" } : { Authorization: "Bearer " + token },
 			signal: AbortSignal.timeout(120_000),
 		});
+		if (access && (response.type === "opaqueredirect" || [401, 403].includes(response.status))) {
+			throw signInRequired;
+		}
 		if (!response.ok) {
 			const message = await response.text();
 			throw Error(message.slice(0, 180) || "Library error " + response.status);
@@ -48,6 +62,7 @@ export function connectLibrary(code) {
 	};
 	return {
 		origin,
+		access,
 		list: (cursor) => json(cursor ? "?cursor=" + encodeURIComponent(cursor) : ""),
 		remove,
 		async save({ name, days, project, photos, videoUrl }, progress) {

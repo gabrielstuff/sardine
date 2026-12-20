@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => ({
 		!mode.startsWith("lab") && cloudflare({ types: { generate: false } }),
 		{
 			name: "package-studio",
+			applyToEnvironment: (environment) => environment.name === "client",
 			writeBundle({ dir }) {
 				writeLicenses(dir);
 				if (mode !== "lab-dev") {

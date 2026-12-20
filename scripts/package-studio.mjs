@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { unzipSync, zipSync } from "fflate";
 import { siteFiles, archiveName, bundleFiles } from "./studio-site.mjs";
+import { accessBuild } from "./library-access.mjs";
 
 const read = (name) => readFileSync(name, "utf8");
 const git = (...args) =>
@@ -31,7 +32,12 @@ function sourceUrl() {
 export function buildStudio() {
 	execFileSync(process.execPath, ["node_modules/nuxt/bin/nuxt.mjs", "generate", "studio"], {
 		stdio: "inherit",
-		env: { ...process.env, NITRO_PRESET: "static", NUXT_PUBLIC_SOURCE: sourceUrl() },
+		env: {
+			...process.env,
+			NITRO_PRESET: "static",
+			NUXT_PUBLIC_SOURCE: sourceUrl(),
+			NUXT_PUBLIC_LIBRARY_ORIGIN: accessBuild(process.env)?.studio ?? "",
+		},
 	});
 	const dir = "studio/.output/public";
 	// The client has no server data. Drop the build timestamp for reproducible archives.

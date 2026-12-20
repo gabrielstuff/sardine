@@ -1,4 +1,4 @@
-import { DurableObject, exports } from "cloudflare:workers";
+import { DurableObject, WorkerEntrypoint, exports } from "cloudflare:workers";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createServer } from "./tools.mjs";
 import { limits, sampleRate } from "./domain/composition.mjs";
@@ -8,11 +8,18 @@ import { publicStatus, runJob, saveVoice, voicePath } from "./jobs.mjs";
 import { photoInputs, photoPath, savePhoto } from "./domain/photos.mjs";
 import { librarySettings } from "../lab/domain/library.mjs";
 import { issueSession } from "./domain/library.mjs";
-import { libraryRequest } from "./library-http.mjs";
+import { libraryRequest, libraryRoute } from "./library-http.mjs";
 import { agentLibrary } from "./library-agent.mjs";
 export { LibraryItem } from "./library-item.mjs";
 
 const itemFor = (id) => exports.LibraryItem.getByName(id);
+
+// Only the Studio service binding can invoke this entrypoint. It cannot run jobs.
+export class StudioLibrary extends WorkerEntrypoint {
+	fetch(request) {
+		return libraryRoute(request, this.env.MEDIA, itemFor);
+	}
+}
 
 function mediaStore(bucket) {
 	async function object(key) {

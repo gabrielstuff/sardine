@@ -90,6 +90,10 @@ const card = (id) => page.locator('[data-snapshot="' + id + '"]');
 const action = (id, name) => card(id).locator('[data-action="' + name + '"]');
 async function openLibrary() {
 	await field("library").click();
+	await page.locator("#library-use-code,#library-code").waitFor();
+	if (await field("library-use-code").isVisible()) {
+		await field("library-use-code").click();
+	}
 	await field("library-code").fill(code);
 	await field("library-connect").click();
 	await field("library-save").waitFor();
